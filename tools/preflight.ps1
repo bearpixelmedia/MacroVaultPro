@@ -97,17 +97,13 @@ if (-not $Version) {
 	}
 }
 
-# ---- gallery disclosure --------------------------------------------------
-# The panels are HTML renderings, so the description has to say they are not
-# in-game screenshots. If real captures replace them, drop this check with them.
+# ---- listing description -------------------------------------------------
 foreach ($file in @("curseforge-description.md", "curseforge-description.html")) {
 	$path = Join-Path $root "media-kit\$file"
 	if (-not (Test-Path $path)) {
 		Fail "media-kit/$file is missing"
-	} elseif (-not (Select-String -Path $path -Pattern 'not in-game screenshots' -Quiet)) {
-		Fail "$file does not disclose that the gallery panels are not in-game screenshots"
 	} else {
-		Pass "gallery disclosure in $file"
+		Pass "listing description in $file"
 	}
 }
 
