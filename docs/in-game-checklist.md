@@ -6,7 +6,7 @@ Installed build: **MacroVaultPro 1.0.3.94**, stamp `[2026-11-29ao]`. **One Butto
 
 - [ ] `/reload`
 - [ ] `/mvpro selftest` reports `1.0.3.94`, build `2026-11-29ao`, interface `16001`.
-- [ ] Verify the new vault mark in the addon list, on the minimap, in the window header, and on Welcome. Click the minimap icon to open the window.
+- [x] Verify the new vault mark in the addon list, on the minimap, in the window header, and on Welcome. Click the minimap icon to open the window.
 - [ ] Pick up a saved macro. Check that the banner names it while it is on the cursor and clears after you place or cancel it. Reopen the window and verify the pickup instruction has cleared.
 - [ ] Open `/mvpro welcome` and click **Start with a class preset**. Check that Library opens in the same window.
 - [ ] Click tab labels and the action labels in My macros, Library, Editor, Tools, and Skills. Drag a macro icon from My macros and verify it uses the native action-bar cursor.
