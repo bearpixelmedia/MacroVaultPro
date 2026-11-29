@@ -24,6 +24,6 @@ Use **Priority** to compose spell and saved-macro steps, or **Sequence** for a s
 2. Click the **MacroVaultPro minimap icon** or type **/mvpro** to open the addon.
 3. Start in **Maker** to build a macro, **My macros** to use one you already have, or **Skills** to try an example.
 
-The Gallery shows all eight tabs captured in WoW on **version 1.0.3.93**. Each screenshot is cropped to the addon window.
+The Gallery shows all eight tabs captured in WoW on **version 1.0.3.94**. Each screenshot is cropped to the addon window.
 
 For help, run **/mvpro diag** and include the output when contacting [Bear Pixel Media](mailto:hello@bearpixelmedia.com).
