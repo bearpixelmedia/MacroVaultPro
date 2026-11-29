@@ -17,6 +17,10 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.93
+
+- Action icons use complete square borders at different UI scales. Teal outlines identify selected Maker steps, active condition choices, and filled Sheet slots.
+
 ## 1.0.3.92
 
 - All eight tabs use the Polestar Aurora curtain, Atlas navigation, Inter fonts, and Polestar action icons. Welcome shows how to choose a preset, build a macro, and place it on an action bar. Use the startup checkbox to skip Welcome on future logins.

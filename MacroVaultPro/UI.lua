@@ -394,7 +394,7 @@ local function SkillAction(parent, label, width, onClick)
 	function button:SetActionIcon(file)
 		Skin.SetIcon(self.actionIcon, file)
 		self.usesGlyph = Skin.IsGlyph(file)
-		showIf(self.actionRing, not self.usesGlyph)
+		showIf(self.actionRing, not self.pageTab)
 		tile.surface:SetColorTexture(unpack(self.usesGlyph and C.transparent or C.control))
 		tile.surface:SetBorderColor(unpack(self.usesGlyph and C.transparent or C.border))
 		if self.usesGlyph then Skin.TintGlyph(self.actionIcon, self.isPrimary and C.onAccent or self.glyphColor) end
@@ -428,7 +428,7 @@ function UI:MakeButton(parent, label, width, onClick)
 			fill:SetColorTexture(unpack(active and C.selected or C.control))
 			fill:SetBorderColor(unpack(active and C.accentLine or C.border))
 		end
-		self.actionRing:SetVertexColor(unpack(active and C.accent or C.icon))
+		self.actionRing:SetBorderColor(unpack(self.isPrimary and C.onAccent or active and C.accent or Skin.actionBorder))
 		self.glyphColor = active and ACTIVE_BAR or C.icon
 		if self.usesGlyph then Skin.TintGlyph(self.actionIcon, self.isPrimary and C.onAccent or self.glyphColor) end
 	end
@@ -443,7 +443,7 @@ local function Primary(button)
 	button.normalFill:SetBorderColor(unpack(C.accent))
 	button.label:SetTextColor(unpack(C.onAccent))
 	button:FitSkillLabel()
-	button.actionRing:SetVertexColor(unpack(C.onAccent))
+	button.actionRing:SetBorderColor(unpack(C.onAccent))
 	if button.usesGlyph then Skin.TintGlyph(button.actionIcon, C.onAccent) end
 end
 
@@ -659,6 +659,7 @@ function UI:CreateList(parent, rowHeight)
 		for _, row in ipairs(self.rows) do
 			local active = row.item ~= nil and row.item.key == self.selectedKey
 			local surface = row.node.surface
+			row.node.iconRing:SetBorderColor(unpack(active and C.accent or Skin.actionBorder))
 			if active then
 				SetBorderColor(row.node, ACCENT[1], ACCENT[2], ACCENT[3], 1)
 				SetBorderColor(row, ACCENT[1], ACCENT[2], ACCENT[3], 1)
@@ -1039,10 +1040,8 @@ function UI:BuildWelcomePanel(panel)
 		button:SetHeight(69)
 		button:SetHitRectInsets(0, 0, 0, 0)
 		Card(button, "control")
-		local icon = button:CreateTexture(nil, "ARTWORK")
-		icon:SetSize(26, 26)
+		local icon = ActionSkillIcon(button, self.tabs[tab].fixedActionIcon, 24)
 		icon:SetPoint("LEFT", 19, 0)
-		Skin.SetIcon(icon, self.tabs[tab].fixedActionIcon)
 		Skin.TintGlyph(icon, C.accent)
 		local highlight = button:CreateTexture(nil, "HIGHLIGHT")
 		highlight:SetAllPoints(button)
@@ -1842,10 +1841,8 @@ function UI:BuildToolsPanel(panel)
 		local hover = entry:CreateTexture(nil, "HIGHLIGHT")
 		hover:SetAllPoints()
 		hover:SetColorTexture(unpack(C.hover))
-		local icon = entry:CreateTexture(nil, "ARTWORK")
-		icon:SetSize(26, 26)
+		local icon = ActionSkillIcon(entry, tile and glyph(tile[2]) or tool.icon, 24)
 		icon:SetPoint("LEFT", 17, 0)
-		Skin.SetIcon(icon, tile and glyph(tile[2]) or tool.icon)
 		Skin.TintGlyph(icon, C.accent)
 
 		local divider = entry:CreateTexture(nil, "BORDER")
@@ -2604,7 +2601,6 @@ function UI:BuildEditorPanel(panel)
 
 	local portrait = SkillNode(panel, 71, 134400, "Frame")
 	portrait:SetPoint("TOPLEFT", 17, -48)
-	portrait.iconRing:Hide()
 	local preview = portrait.icon
 	self.editorIconPreview = preview
 
@@ -3380,6 +3376,11 @@ function UI:RefreshSheet()
 		local macro = entry and self:SheetMacroAt(slot.sheetSlot)
 
 		showIf(slot.iconRing, entry ~= nil)
+		if macro then
+			slot.iconRing:SetBorderColor(unpack(C.accentLine))
+		elseif entry then
+			slot.iconRing:SetBorderColor(0.72, 0.30, 0.30, 1)
+		end
 		slot.icon:SetVertexColor(1, 1, 1)
 		if macro then
 			slot.icon:SetTexture(macro.icon or 134400)
@@ -4683,6 +4684,7 @@ function UI:RefreshMaker()
 			local selected = position == insertAt
 			gap.surface:SetColorTexture(unpack(selected and C.accent or C.scrim))
 			Skin.TintGlyph(gap.icon, selected and C.onAccent or ACTIVE_BAR)
+			gap.iconRing:SetBorderColor(unpack(selected and C.accent or C.accentLine))
 		end
 	end
 
@@ -4819,7 +4821,7 @@ function UI:RefreshMakerIcons()
 			button.icon:SetAllPoints(button)
 			button.icon, button.iconRing, button.iconGlow = ActionSkillIcon(button, 134400,
 				MAKER_ICON_SIZE, button.icon)
-			Border(button, unpack(C.border))
+			button.iconRing:SetSize(MAKER_ICON_SIZE, MAKER_ICON_SIZE)
 			button:SetScript("OnClick", function(self)
 				UI:MakerRun("icon", UI.ChooseMakerIcon, self.iconValue)
 			end)
@@ -4841,9 +4843,9 @@ function UI:RefreshMakerIcons()
 			button:Show()
 			local selected = maker.icon == icon or (maker.icon == nil and index == 1)
 			if selected then
-				SetBorderColor(button, ACCENT[1], ACCENT[2], ACCENT[3], 1)
+				button.iconRing:SetBorderColor(unpack(C.accent))
 			else
-				SetBorderColor(button, unpack(C.border))
+				button.iconRing:SetBorderColor(unpack(Skin.actionBorder))
 			end
 		else
 			button.iconValue = nil
@@ -4855,6 +4857,9 @@ end
 function UI:CreateMakerGap(position)
 	local child = self.makerStepChild
 	local gap = SkillNode(child, MAKER_GAP_SIZE, glyph("plus"))
+	gap.iconRing:ClearAllPoints()
+	gap.iconRing:SetAllPoints(gap)
+	gap.iconRing:SetBorderColor(unpack(C.accentLine))
 	gap:SetPoint("CENTER", child, "TOP",
 		0, -(MAKER_TREE_START + (position - 1) * MAKER_ROW_HEIGHT - MAKER_GAP_SIZE / 2))
 	gap:SetFrameLevel(child:GetFrameLevel() + 2)
@@ -5298,7 +5303,7 @@ function UI:RefreshMakerConditions()
 		showIf(row.selectionEdge, selected)
 		row.cond:SetActive(selected or row.hasConditions)
 		row.branch:SetAlpha(selected and 1 or 0.75)
-		row.node.iconRing:SetVertexColor(unpack(selected and C.accent or C.icon))
+		row.node.iconRing:SetBorderColor(unpack(selected and C.accent or Skin.actionBorder))
 	end
 	if not popup or not popup:IsShown() then
 		showIf(self.makerInspectorHint, not self.makerInsertPosition)

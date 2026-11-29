@@ -1,17 +1,18 @@
-# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.92)
+# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.93)
 
-Installed build: **MacroVaultPro 1.0.3.92**, stamp `[2026-11-29am]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
+Installed build: **MacroVaultPro 1.0.3.93**, stamp `[2026-11-29an]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
 
 ## 0. You are on the new build
 
 - [ ] `/reload`
-- [ ] `/mvpro selftest` reports `1.0.3.92`, build `2026-11-29am`, interface `16001`.
+- [ ] `/mvpro selftest` reports `1.0.3.93`, build `2026-11-29an`, interface `16001`.
 - [ ] Pick up a saved macro. Check that the banner names it while it is on the cursor and clears after you place or cancel it. Reopen the window and verify the pickup instruction has cleared.
 - [ ] Open `/mvpro welcome` and click **Start with a class preset**. Check that Library opens in the same window.
 - [ ] Click tab labels and the action labels in My macros, Library, Editor, Tools, and Skills. Drag a macro icon from My macros and verify it uses the native action-bar cursor.
 - [ ] In Maker and Sheet, click a source row's text to act on the item and drag from its icon to add, move, or reorder. In Maker, click a spell step's text to open Conditions.
 - [ ] Click a + between Maker steps, choose Spells, and click a spell to insert it there. Drag a condition onto its step. Check that the selected step's code is highlighted and the health-threshold control explains what WoW supports.
 - [ ] Read **When to use it** on a class preset. Use **Create & add to Maker** in priority mode and verify the matching saved macro appears in the tree.
+- [ ] Check that glyphs and spell or macro artwork have full square borders at your usual UI scale. Selected Maker nodes and filled Sheet slots have teal borders.
 - [ ] Open all eight tabs and compare them with the Aurora Atlas mockups. Check the curtain, active tab underline, and each workspace. Open Maker with an existing spell and confirm its node and Conditions appear together.
 - [ ] Open all eight tabs. On the seven work tabs, each three-step guide changes with the tab and fits above the controls at your usual UI scale. Welcome has its own walkthrough.
 - [ ] Select a disposable macro in My macros. Click Delete, then Confirm delete. Verify it disappears from My macros.

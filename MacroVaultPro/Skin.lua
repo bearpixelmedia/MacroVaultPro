@@ -30,6 +30,7 @@ Skin.colors = {
 }
 local C = Skin.colors
 C.transparent = { 0, 0, 0, 0 }
+Skin.actionBorder = { 74/255, 94/255, 127/255, 1 }
 local MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\Aurora\\"
 local GLYPHS = MEDIA .. "Glyphs\\"
 local FONT = MEDIA .. "Inter-Medium.ttf"
@@ -95,44 +96,26 @@ function Skin.ResolveActionIcon(text)
 	return Skin.Glyph("info")
 end
 
-function Skin.ActionIcon(owner, file, size, texture)
-	size = size or 18
-	local icon = texture or owner:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(size, size)
-	Skin.SetIcon(icon, file or UNKNOWN_ICON)
-
-	local ring = owner:CreateTexture(nil, "OVERLAY")
-	ring:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-	ring:SetSize(size + 6, size + 6)
-	ring:SetPoint("CENTER", icon)
-	ring:SetVertexColor(unpack(C.icon))
-	ring:SetAlpha(0.35)
-	if Skin.IsGlyph(file) then ring:Hide() end
-
-	local glow = owner:CreateTexture(nil, "HIGHLIGHT")
-	glow:SetColorTexture(unpack(C.hover))
-	glow:SetAllPoints(icon)
-	return icon, ring, glow
-end
-
-function Skin.Panel(frame)
-	local function strip(layer, first, second)
-		local region = frame:CreateTexture(nil, layer)
-		region:SetPoint(first)
-		region:SetPoint(second)
+function Skin.Panel(frame, edgeWidth, edgeLayer)
+	edgeWidth = edgeWidth or 1
+	edgeLayer = edgeLayer or "BORDER"
+	local function strip(first, second, inset)
+		local region = frame:CreateTexture(nil, edgeLayer)
+		region:SetPoint(first, 0, -(inset or 0))
+		region:SetPoint(second, 0, inset or 0)
 		return region
 	end
 
 	local fill = frame:CreateTexture(nil, "BACKGROUND")
 	fill:SetAllPoints()
-	local top = strip("BORDER", "TOPLEFT", "TOPRIGHT")
-	local bottom = strip("BORDER", "BOTTOMLEFT", "BOTTOMRIGHT")
-	local left = strip("BORDER", "TOPLEFT", "BOTTOMLEFT")
-	local right = strip("BORDER", "TOPRIGHT", "BOTTOMRIGHT")
-	top:SetHeight(1)
-	bottom:SetHeight(1)
-	left:SetWidth(1)
-	right:SetWidth(1)
+	local top = strip("TOPLEFT", "TOPRIGHT")
+	local bottom = strip("BOTTOMLEFT", "BOTTOMRIGHT")
+	local left = strip("TOPLEFT", "BOTTOMLEFT", edgeWidth)
+	local right = strip("TOPRIGHT", "BOTTOMRIGHT", edgeWidth)
+	top:SetHeight(edgeWidth)
+	bottom:SetHeight(edgeWidth)
+	left:SetWidth(edgeWidth)
+	right:SetWidth(edgeWidth)
 
 	local surface = { top = top, bottom = bottom, left = left, right = right }
 	function surface:SetColorTexture(...)
@@ -147,6 +130,29 @@ function Skin.Panel(frame)
 	surface:SetColorTexture(unpack(C.panel))
 	surface:SetBorderColor(unpack(C.border))
 	return surface
+end
+
+function Skin.ActionIcon(owner, file, size, texture)
+	size = size or 18
+	local icon = texture or owner:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(size, size)
+	Skin.SetIcon(icon, file or UNKNOWN_ICON)
+
+	-- Draw the rim as solid strips so every side stays visible at fractional UI scales.
+	local ring = CreateFrame("Frame", nil, owner)
+	ring:SetSize(size + 4, size + 4)
+	ring:SetPoint("CENTER", icon)
+	local surface = Skin.Panel(ring, 2, "OVERLAY")
+	surface:SetColorTexture(unpack(C.transparent))
+	function ring:SetBorderColor(...)
+		surface:SetBorderColor(...)
+	end
+	ring:SetBorderColor(unpack(Skin.actionBorder))
+
+	local glow = owner:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetColorTexture(unpack(C.hover))
+	glow:SetAllPoints(icon)
+	return icon, ring, glow
 end
 
 local function Gradient(texture, direction, first, last)

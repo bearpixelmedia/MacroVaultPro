@@ -65,6 +65,7 @@ local function region(kind, name, parent)
   end
   function r:CreateTexture() return region("Texture", nil, r) end
   function r:SetTexture(file) r.texture = file end
+  function r:SetColorTexture(...) r.color = { ... } end
   function r:GetTexture() return r.texture end
   function r:CreateFontString() return region("FontString", nil, r) end
   function r:SetText(text) r.text = text end
@@ -120,6 +121,26 @@ function MV:GetMacros() return {} end
 local UI = MV.UI
 local builtPanel, panelErr = pcall(function() UI:BuildMakerPanel(CreateFrame("Frame", nil, UIParent)) end)
 check("the maker panel builds against the stubs", builtPanel, tostring(panelErr))
+
+if builtPanel then
+  local target = UI.makerTargetButtons.mouseover
+  local ring = target.actionRing
+  local rim = {}
+  for _, region in ipairs(REGIONS) do
+    if region.parent == ring and (region.width == 2 or region.height == 2) then
+      rim[#rim + 1] = region
+    end
+  end
+  check("a draggable glyph has a visible four-sided action border",
+    ring:IsShown() and #rim == 4 and target.actionIcon:GetTexture() == MV.Skin.Glyph("move"))
+  target:SetActive(true)
+  local active = #rim == 4
+  for _, edge in ipairs(rim) do
+    active = active and edge.color[1] == MV.Skin.colors.accent[1] and edge.color[4] == 1
+  end
+  check("selection paints all four sides of the draggable glyph teal", active)
+  target:SetActive(false)
+end
 
 local card = UI.makerCondPopup
 check("the condition card allows three columns of readable toggles",
