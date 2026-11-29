@@ -377,7 +377,7 @@ check("sequence preview marks the exact entry after the reset prefix and precedi
 MV:AddMakerStep("macro", "Trinket 1", 135000)
 local seqBody2, seqProblems2 = MV:ComposeMaker()
 check("sequence mode names the macro step it cannot use",
-  #seqProblems2 == 1 and seqProblems2[1]:find("spells only") ~= nil, seqProblems2[1])
+  #seqProblems2 == 1 and seqProblems2[1]:find("spells and items") ~= nil, seqProblems2[1])
 check("the offending step keeps its name in the report",
   seqProblems2[1]:find("Trinket 1") ~= nil, seqProblems2[1])
 MV:RemoveMakerStep(3)
@@ -574,9 +574,9 @@ check("an unknown target is refused", refuses("MVPSEQ1|N|priority|target|s:Frost
 check("an unknown condition is refused", refuses("MVPSEQ1|N|priority|target|s:Frostbolt*flying", "never writes"))
 check("a contradictory pair is refused", refuses("MVPSEQ1|N|priority|target|s:Frostbolt*harm,help", "contradict"))
 check("a target on a macro step is refused",
-  refuses("MVPSEQ1|N|priority|target|m:Trinket 1@focus", "only spell steps"))
+  refuses("MVPSEQ1|N|priority|target|m:Trinket 1@focus", "only spells and items"))
 check("a nameless step is refused", refuses("MVPSEQ1|N|priority|target|s:", "has no name"))
-check("a step without a kind is refused", refuses("MVPSEQ1|N|priority|target|Frostbolt", "should start with s: or m:"))
+check("a step without a kind is refused", refuses("MVPSEQ1|N|priority|target|Frostbolt", "needs a spell, macro, or item tag"))
 check("too many steps are refused",
   refuses("MVPSEQ1|N|priority|target" .. string.rep("|s:A", MV.MAKER_MAX_STEPS + 1), "holds 12"))
 check("a cut escape is refused", refuses("MVPSEQ1|N|priority|target|s:Frost%2", "damaged"))
@@ -683,6 +683,51 @@ do
       and steps[1].value == "Frostbolt" and steps[4].value == "Frostbolt")
   MV:RemoveMakerBlock("invalid")
   MV:ImportMakerString(prior)
+end
+
+do
+  local prior = MV:ExportMakerString()
+  local oldItem, oldCursor = C_Item, GetCursorInfo
+  C_Item = {
+    GetItemInfo = function(id) if id == 5512 then return "Healthstone" end end,
+    GetItemIconByID = function(id) if id == 5512 then return 538745 end end,
+  }
+  GetCursorInfo = function() return "item", 5512, "[Healthstone]" end
+  local kind, value, icon = MV:CursorStep()
+  check("Maker reads a bag item by stable ID with its icon", kind == "item" and value == "item:5512" and icon == 538745)
+  MV:ClearMakerSteps()
+  MV:SetMakerMode("priority")
+  local added = MV:AddMakerStep(kind, value, icon)
+  local targeted = MV:SetMakerStepTarget(1, "player")
+  local conditional = MV:ToggleMakerStepCondition(1, "mod:shift")
+  local body, issues = MV:ComposeMaker()
+  check("item steps use the same condition model and emit /use",
+    added and targeted and conditional and #issues == 0 and body:find("/use [@player,mod:shift] item:5512", 1, true))
+  local share = MV:ExportMakerString()
+  MV.maker = nil
+  local loaded = MV:ImportMakerString(share)
+  local restored = MV:GetMaker().steps[1]
+  check("an item ID and conditions survive save and share",
+    loaded and restored.kind == "item" and restored.value == value and restored.target == "player" and restored.conditions[1] == "mod:shift")
+  check("item shares reject command text as an item ID",
+    not MV:ReadMakerShareStep("i:item%3A5512%0A%2Fuse", 1))
+  MV:SetMakerStepTarget(1, "clear")
+  MV:ToggleMakerStepCondition(1, "mod:shift")
+  MV:SetMakerMode("sequence")
+  MV:AddMakerStep("spell", "Frostbolt", 116)
+  body, issues = MV:ComposeMaker()
+  check("native sequence output retains both the item and spell", #issues == 0 and body:find("item:5512, Frostbolt", 1, true))
+  local block = MV:SaveMakerBlock("Item cycle test", 1, 2)
+  local inserted, count = MV:InsertMakerBlock("item cycle test", 2, 2)
+  local steps = MV:GetMaker().steps
+  check("dropping two block copies inserts contiguous independent steps",
+    block and inserted and count == 4 and steps[2].value == value and steps[3].value == "Frostbolt"
+      and steps[4].value == value and steps[5].value == "Frostbolt" and steps[2] ~= steps[4] and #steps == 6)
+  check("too many block copies leave the entire sequence intact",
+    not MV:InsertMakerBlock("item cycle test", 1, 4) and #steps == 6)
+  MV:RemoveMakerBlock("item cycle test")
+  MV:ImportMakerString(prior)
+  C_Item, GetCursorInfo = oldItem, oldCursor
 end
 
 -- a repeated error folds into one entry with a count and a last-seen time

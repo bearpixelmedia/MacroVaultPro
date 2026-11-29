@@ -12,9 +12,9 @@ ADDON_NAME = ADDON_NAME or "MacroVaultPro"
 MV = MV or _G.MacroVaultPro or {}
 _G.MacroVaultPro = MV
 
-MV.VERSION = "1.0.3.95"
+MV.VERSION = "1.0.3.96"
 -- Printed by /mvpro selftest so a report says which copy of the files is loaded.
-MV.BUILD = "2026-11-29ap"
+MV.BUILD = "2026-11-29aq"
 
 -- Drag bookkeeping for /mvpro diag. A counter is bumped by the path that
 -- actually started or finished the drag, so a retest report can say which of
@@ -872,7 +872,23 @@ end
 MV.MAKER_MAX_STEPS    = 12
 MV.MAKER_DEFAULT_NAME = "MV Combo"
 
-local MAKER_KINDS = { spell = true, macro = true }
+local MAKER_KINDS = { spell = "s:", macro = "m:", item = "i:" }
+local MAKER_SHARE_KINDS = { ["s:"] = "spell", ["m:"] = "macro", ["i:"] = "item" }
+
+local function makerItemID(value)
+	local id = type(value) == "string" and tonumber(value:match("^item:([1-9]%d*)$"))
+	return id and id <= 2147483647 and id or nil
+end
+
+function MV:MakerItemDetails(value)
+	local id = makerItemID(value)
+	if not id then return value end
+	local getInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+	local getIcon = C_Item and C_Item.GetItemIconByID or GetItemIcon
+	local name = type(getInfo) == "function" and getInfo(id)
+	local icon = type(getIcon) == "function" and getIcon(id)
+	return name or ("Item " .. id), icon or nil
+end
 
 -- How the steps run when the macro is pressed. "priority" is what the maker always
 -- did: every step goes in as its own /cast line and the client casts the first one
@@ -932,6 +948,7 @@ MV.SEQUENCE_RESET_KEYS = { target = true, combat = true, seconds = true }
 local function copyMakerStep(mv, step)
 	if type(step) ~= "table" or not MAKER_KINDS[step.kind]
 		or type(step.value) ~= "string" or trim(step.value) == "" then return nil end
+	if step.kind == "item" and not makerItemID(step.value) then return nil end
 	return {
 		kind = step.kind, value = trim(step.value),
 		icon = (type(step.icon) == "number" or type(step.icon) == "string") and step.icon or nil,
@@ -1151,17 +1168,19 @@ end
 function MV:MakerStepLines(step)
 	if type(step) ~= "table" then return nil, "not a step" end
 
-	if step.kind == "spell" then
+	if step.kind == "spell" or step.kind == "item" then
+		if step.kind == "item" and not makerItemID(step.value) then return nil, "invalid item ID" end
 		local conflict = self:MakerConditionConflict(step.conditions)
 		if conflict then return nil, conflict end
 
 		local clause = self:MakerConditionClause(step)
-		return { "/cast " .. (clause and (clause .. " ") or "") .. step.value }
+		local command = step.kind == "item" and "/use " or "/cast "
+		return { command .. (clause and (clause .. " ") or "") .. step.value }
 	end
 
 	if step.kind == "macro" then
 		if self:MakerConditionClause(step) then
-			return nil, "conditions and targets need a spell step - a macro step's body applies its own"
+			return nil, "conditions and targets need a spell or item step"
 		end
 
 		local macro, why = self:MakerFindMacro(step.value, step.scope)
@@ -1247,8 +1266,8 @@ function MV:SetMakerStepTarget(position, token)
 	local maker = self:GetMaker()
 	local step = maker.steps[position]
 	if not step then return false, "that step is gone" end
-	if step.kind ~= "spell" then
-		return false, "only spell steps carry a target - a macro step's body applies its own"
+	if step.kind == "macro" then
+		return false, "only spells and items carry a target"
 	end
 
 	if token == nil or token == "clear" then
@@ -1309,8 +1328,8 @@ function MV:ToggleMakerStepCondition(position, token)
 	local maker = self:GetMaker()
 	local step = maker.steps[position]
 	if not step then return false, "that step is gone" end
-	if step.kind ~= "spell" then
-		return false, "only spell steps carry conditions - a macro step's body applies its own"
+	if step.kind == "macro" then
+		return false, "only spells and items carry conditions"
 	end
 
 	if not self:MakerStepHasCondition(step, token) and self:MakerConditionConflicts(step.conditions, token) then
@@ -1346,9 +1365,8 @@ function MV:MakerConditionsThatConflict(list, token)
 	return blocking
 end
 
--- The same steps as one /castsequence, which the client advances one spell per
--- press. Only spells fit: a macro step is a list of lines, not a place in a
--- rotation, so it is reported rather than silently dropped.
+-- Native /castsequence accepts individual spells and items. Report macro
+-- steps because they contain multiple commands.
 function MV:ComposeMakerSequence(maker, selected)
 	local parts = { "#showtooltip" }
 	local problems = {}
@@ -1356,8 +1374,9 @@ function MV:ComposeMakerSequence(maker, selected)
 	local selectedEntry
 
 	for index, step in ipairs(maker.steps) do
-		if step.kind == "spell" then
-			local conflict = self:MakerConditionConflict(step.conditions)
+		if step.kind == "spell" or step.kind == "item" then
+			local conflict = (step.kind == "item" and not makerItemID(step.value) and "invalid item ID")
+				or self:MakerConditionConflict(step.conditions)
 			if conflict then
 				-- A contradictory step is left out rather than written as an entry the
 				-- client can never pick; the problem line says which step it was.
@@ -1370,7 +1389,7 @@ function MV:ComposeMakerSequence(maker, selected)
 				if index == selected then selectedEntry = #names end
 			end
 		else
-			problems[#problems + 1] = ("step %d: '%s' is a macro - sequence mode takes spells only"):format(
+			problems[#problems + 1] = ("step %d: '%s' is a macro - sequence mode takes spells and items"):format(
 				index, tostring(step.value))
 		end
 	end
@@ -1422,11 +1441,12 @@ end
 function MV:AddMakerStep(kind, value, icon, position, scope)
 	local maker = self:GetMaker()
 	if not MAKER_KINDS[kind] then
-		return false, "This maker takes spells and macros."
+		return false, "Maker accepts spells, items, and macros."
 	end
 	if type(value) ~= "string" or trim(value) == "" then
 		return false, "That step has no name."
 	end
+	if kind == "item" and not makerItemID(value) then return false, "That item has no valid ID." end
 	if #maker.steps >= self.MAKER_MAX_STEPS then
 		return false, ("The sequence holds %d steps - remove one to add another."):format(self.MAKER_MAX_STEPS)
 	end
@@ -1517,7 +1537,7 @@ function MV:SaveMakerBlock(name, first, last)
 	return blocks[key]
 end
 
-function MV:InsertMakerBlock(key, position)
+function MV:InsertMakerBlock(key, position, cycles)
 	local block = self:GetMakerBlocks()[key]
 	local saved = type(block) == "table" and block.steps
 	if type(saved) ~= "table" or #saved == 0 then return false, "That block is unavailable." end
@@ -1528,15 +1548,20 @@ function MV:InsertMakerBlock(key, position)
 		or position < 1 or position > #steps + 1 then
 		return false, "Choose a drop position in the sequence."
 	end
-	local remaining = self.MAKER_MAX_STEPS - #steps
-	if #saved > remaining then
-		return false, ("This block needs %d slots. The sequence has %d free."):format(#saved, math.max(0, remaining))
+	cycles = cycles or 1
+	if type(cycles) ~= "number" or cycles ~= math.floor(cycles) or cycles < 1 or cycles > self.MAKER_MAX_STEPS then
+		return false, ("Choose a whole number from 1 to %d for Copies."):format(self.MAKER_MAX_STEPS)
+	end
+	local count, remaining = #saved * cycles, self.MAKER_MAX_STEPS - #steps
+	if count > remaining then
+		return false, ("This block needs %d slots. The sequence has %d free."):format(count, math.max(0, remaining))
 	end
 
 	local copies = {}
-	for index = 1, #saved do
-		local copy = copyMakerStep(self, saved[index])
-		if not copy then return false, ("Step %d in that block is invalid."):format(index) end
+	for index = 1, count do
+		local stepIndex = (index - 1) % #saved + 1
+		local copy = copyMakerStep(self, saved[stepIndex])
+		if not copy then return false, ("Step %d in that block is invalid."):format(stepIndex) end
 		copies[index] = copy
 	end
 	for offset, step in ipairs(copies) do
@@ -1679,8 +1704,8 @@ function MV:ExportMakerString(maker)
 	}
 
 	for _, step in ipairs(maker.steps) do
-		local piece = (step.kind == "macro" and "m:" or "s:") .. makerEscape(step.value)
-		if step.kind == "spell" then
+		local piece = MAKER_KINDS[step.kind] .. makerEscape(step.value)
+		if step.kind ~= "macro" then
 			if step.target then piece = piece .. "@" .. step.target end
 			local conditions = self:MakerStepConditionText(step)
 			if conditions then piece = piece .. "*" .. conditions end
@@ -1726,12 +1751,8 @@ function MV:ReadMakerShareStep(piece, position)
 		return nil, ("step %d is empty - every step needs a kind and a name"):format(position)
 	end
 
-	local kind
-	if piece:sub(1, 2) == "s:" then kind = "spell"
-	elseif piece:sub(1, 2) == "m:" then kind = "macro"
-	else
-		return nil, ("step %d should start with s: or m:, not '%s'"):format(position, piece:sub(1, 2))
-	end
+	local kind = MAKER_SHARE_KINDS[piece:sub(1, 2)]
+	if not kind then return nil, ("step %d needs a spell, macro, or item tag"):format(position) end
 
 	local segments = makerSplitStep(piece:sub(3))
 	local value, why = makerUnescape(segments[1].text)
@@ -1747,6 +1768,9 @@ function MV:ReadMakerShareStep(piece, position)
 			position, #value, self.MAKER_STEP_VALUE_MAX)
 	end
 
+	if kind == "item" and not makerItemID(value) then
+		return nil, ("step %d has an invalid item ID"):format(position)
+	end
 	local step = { kind = kind, value = value }
 
 	for at = 2, #segments do
@@ -1757,8 +1781,8 @@ function MV:ReadMakerShareStep(piece, position)
 		end
 
 		if mark == "@" then
-			if kind ~= "spell" then
-				return nil, ("step %d is a macro step - only spell steps take a target"):format(position)
+			if kind == "macro" then
+				return nil, ("step %d is a macro step - only spells and items take a target"):format(position)
 			end
 			if step.target then
 				return nil, ("step %d asks for two targets"):format(position)
@@ -1771,8 +1795,8 @@ function MV:ReadMakerShareStep(piece, position)
 			end
 			step.target = inner
 		elseif mark == "*" then
-			if kind ~= "spell" then
-				return nil, ("step %d is a macro step - only spell steps take conditions"):format(position)
+			if kind == "macro" then
+				return nil, ("step %d is a macro step - only spells and items take conditions"):format(position)
 			end
 			if step.conditions then
 				return nil, ("step %d lists its conditions twice"):format(position)
@@ -1797,7 +1821,7 @@ function MV:ReadMakerShareStep(piece, position)
 			step.conditions = clean
 		elseif mark == "#" then
 			if kind ~= "macro" then
-				return nil, ("step %d is a spell - only macro steps remember where they came from"):format(position)
+				return nil, ("step %d has a scope marker - only macro steps use it"):format(position)
 			end
 			if inner ~= "a" and inner ~= "c" then
 				return nil, ("step %d's scope is '%s' - expected a or c"):format(position, inner)
@@ -1916,7 +1940,7 @@ function MV:BuildMakerMacro()
 
 	local maker = self:GetMaker()
 	if #maker.steps == 0 then
-		return nil, "Add at least one spell or macro to the sequence first."
+		return nil, "Add at least one action to the sequence first."
 	end
 
 	local body, problems = self:ComposeMaker(maker)
@@ -1973,7 +1997,7 @@ end
 -- than to a frame, so a drop that does nothing is usually one of these answers.
 function MV:CursorStats()
 	if not self.cursorStats then
-		self.cursorStats = { tries = 0, spells = 0, macros = 0, misses = 0, last = nil }
+		self.cursorStats = { tries = 0, spells = 0, items = 0, macros = 0, misses = 0, last = nil }
 	end
 	return self.cursorStats
 end
@@ -1992,7 +2016,21 @@ function MV:CursorStep()
 	stats.last = { kind = kind or "nil", first = first, second = second, pcalled = ok }
 	if not ok or not kind then
 		stats.misses = stats.misses + 1
-		return nil, nil, nil, "Nothing is on the cursor - drag a spell from your spellbook, or use the list on the left."
+		return nil, nil, nil, "Nothing is on the cursor. Drag a spell from the spellbook or an item from your bags."
+	end
+
+	if kind == "item" then
+		local id = type(first) == "number" and first > 0 and first == math.floor(first)
+			and first or (type(second) == "string" and tonumber(second:match("item:(%d+)")))
+		if id and id > 0 and id <= 2147483647 then
+			local value = "item:" .. id
+			local name, icon = self:MakerItemDetails(value)
+			local linkedName = type(second) == "string" and second:match("%[([^%]]+)%]")
+			stats.items = stats.items + 1
+			return "item", value, icon, nil, nil, linkedName or name
+		end
+		stats.misses = stats.misses + 1
+		return nil, nil, nil, "Could not read that item's ID from the cursor."
 	end
 
 	if kind == "spell" then
@@ -2468,10 +2506,10 @@ function MV:Diag()
 	self:PrintRaw("maker steps: " .. (#stepText > 0 and table.concat(stepText, "  ") or "none"))
 
 	local cursor = self:CursorStats()
-	self:PrintRaw(("maker cursor  GetCursorInfo=%s  GetSpellInfo=%s  tries=%d  spells=%d  macros=%d  misses=%d"):format(
+	self:PrintRaw(("maker cursor  GetCursorInfo=%s  GetSpellInfo=%s  tries=%d  spells=%d  items=%d  macros=%d  misses=%d"):format(
 		yesNo(type(GetCursorInfo) == "function"),
 		yesNo(type(GetSpellInfo) == "function"),
-		cursor.tries, cursor.spells, cursor.macros, cursor.misses))
+		cursor.tries, cursor.spells, cursor.items, cursor.macros, cursor.misses))
 	if cursor.last then
 		local last = cursor.last
 		-- One read column covers both answers: the name GetSpellInfo returned, or

@@ -418,7 +418,7 @@ if builtPanel and card then
       table.concat(tooManySteps, "|"), ("the string holds %d steps - the maker holds %d"):format(
         MV.MAKER_MAX_STEPS + 1, MV.MAKER_MAX_STEPS) },
     { "a step without a kind is named",
-      "MVPSEQ1|N|priority|none|zzz", "step 1 should start with s: or m:, not 'zz'" },
+      "MVPSEQ1|N|priority|none|zzz", "step 1 needs a spell, macro, or item tag" },
   }
   for _, case in ipairs(refusals) do
     local got = refusalFor(case[2])
@@ -483,7 +483,7 @@ if builtPanel and card then
   MV:ClearMakerSteps()
   UI:MakerTakeCursor()
   expectBar("the empty cursor line says what to drag",
-    "Nothing is on the cursor - drag a spell from your spellbook, or use the list on the left.")
+    "Nothing is on the cursor. Drag a spell from the spellbook or an item from your bags.")
   GetCursorInfo = nil
 
   MV:AddMakerStep("spell", "Fireball", 135812)
@@ -515,11 +515,11 @@ if builtPanel and card then
   MV:GetMaker().mode = "priority"
   UI:ToggleMakerMode()
   expectBar("the mode toggle explains sequence mode word for word",
-    "Sequence - the macro casts one spell per press and starts over at the top. Spells only.")
+    "Sequence advances to the next spell or item after the current action succeeds.")
   MV:GetMaker().mode = "sequence"
   UI:ToggleMakerMode()
   expectBar("the mode toggle explains priority mode word for word",
-    "Priority - each press tries every step in order. Macros and spells both fit.")
+    "Priority tries the steps in order. It accepts spells, items, and macros.")
 
   MV:ClearMakerSteps()
   UI:MakerAddMacro({ name = "Heal", icon = 1, scope = "account" })
@@ -1390,6 +1390,15 @@ do
   check("Undo insert removes only the most recent copies",
     #steps == 5 and steps[1].value == "Fireball" and steps[2].value == "SixteenCharNames"
       and not UI.makerBlockUndo:IsShown())
+  UI.makerCopiesBox:SetText("2")
+  blockRow.node.scripts.OnDragStart()
+  blockRow.node.scripts.OnDragStop()
+  check("Copies per drop expands a dragged block twice",
+    #steps == 9 and steps[1].value == "Fireball" and steps[2].value == "SixteenCharNames"
+      and steps[3].value == "Fireball" and steps[4].value == "SixteenCharNames")
+  UI.makerBlockUndo.scripts.OnClick()
+  check("Undo insert removes the whole repeated batch", #steps == 5 and not UI.makerBlockUndo:IsShown())
+  UI.makerCopiesBox:SetText("1")
   blockRow.scripts.OnClick(blockRow, "RightButton")
   check("right-click asks before removing the saved block",
     dialog:IsShown() and MV:GetMakerBlocks()["fireball and macro"] ~= nil)
@@ -1397,6 +1406,27 @@ do
   check("confirming removal leaves inserted nodes in the tree",
     #UI.makerList.items == 0 and #steps == 5 and not dialog:IsShown())
   for _, index in ipairs({ 2, 1 }) do MV:RemoveMakerStep(index) end
+end
+
+do
+  local previousCursor, previousClear, previousItem = GetCursorInfo, ClearCursor, C_Item
+  local cleared
+  GetCursorInfo = function()
+    if not cleared then return "item", 5512, "[Healthstone]" end
+  end
+  ClearCursor = function() cleared = true end
+  C_Item = {
+    GetItemInfo = function() return "Healthstone" end,
+    GetItemIconByID = function() return 538745 end,
+  }
+  UI:RefreshMaker()
+  UI.makerGaps[2].scripts.OnReceiveDrag()
+  local node = UI.makerRows[2]
+  check("a bag item dropped on a gap opens the item inspector and releases the cursor",
+    cleared and node.text:GetText() == "Healthstone" and node.stepIcon == 538745
+      and node.cond:IsShown() and UI.makerCondStep == 2 and UI.makerCondHeader:GetText() == "Healthstone")
+  UI:MakerRemoveStep(2)
+  GetCursorInfo, ClearCursor, C_Item = previousCursor, previousClear, previousItem
 end
 
 UI:SwitchTab("macros")

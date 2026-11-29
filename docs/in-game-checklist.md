@@ -1,11 +1,11 @@
-# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.95)
+# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.96)
 
-Installed build: **MacroVaultPro 1.0.3.95**, stamp `[2026-11-29ap]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
+Installed build: **MacroVaultPro 1.0.3.96**, stamp `[2026-11-29aq]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
 
 ## 0. You are on the new build
 
 - [ ] `/reload`
-- [ ] `/mvpro selftest` reports `1.0.3.95`, build `2026-11-29ap`, interface `16001`.
+- [ ] `/mvpro selftest` reports `1.0.3.96`, build `2026-11-29aq`, interface `16001`.
 - [ ] Open `/mvpro errors` with a saved external Lua error. Check that the source name appears under **Other or unknown sources**. Verify that a fresh external error stays in that section and that its message and traceback are readable.
 - [x] Verify the new vault mark in the addon list, on the minimap, in the window header, and on Welcome. Click the minimap icon to open the window.
 - [ ] Pick up a saved macro. Check that the banner names it while it is on the cursor and clears after you place or cancel it. Reopen the window and verify the pickup instruction has cleared.
@@ -22,6 +22,8 @@ Installed build: **MacroVaultPro 1.0.3.95**, stamp `[2026-11-29ap]`. **One Butto
 
 ## Maker blocks
 
+- [ ] Drag a usable item from a bag onto a Maker gap. Check its icon, Conditions, and `/use item:ID` in Priority mode. Switch to Sequence and confirm the item is present in the preview.
+- [ ] Set Copies per drop to two, then drag a saved block into the tree. Check both copies appear in order and Undo insert removes both.
 - [ ] Save a two-step range containing a spell with conditions and a macro. Reload and find it under Blocks. Hover over its icon to see the step list.
 - [ ] Drag the block between existing nodes. Check that the inserted steps are in order and the spell's target and conditions are preserved. Edit the inserted spell and click the block row to append a fresh copy.
 - [ ] Try dropping that block with only one slot free. The draft should stay the same. Removing a saved block via its icon should ask for confirmation and leave the inserted nodes in place.

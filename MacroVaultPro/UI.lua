@@ -1444,7 +1444,7 @@ function UI:SwitchTab(id)
 	if id == "maker" and entered and not self.makerBroken then
 		local steps = MV:GetMaker().steps
 		for index = #steps, 1, -1 do
-			if steps[index].kind == "spell" then
+			if steps[index].kind ~= "macro" then
 				self:OpenMakerConditions(index, self.makerRows[index].node)
 				break
 			end
@@ -3000,24 +3000,17 @@ end
 
 function UI:TakeSyntaxCursor(intoBuilder)
 	if self.drag or type(GetCursorInfo) ~= "function" then return end
-	local ok, kind, itemID, link = pcall(GetCursorInfo)
-	if not ok then return end
+	local kind, value, icon, _, scope, itemName = MV:CursorStep()
 	local item
-	if kind == "item" and type(itemID) == "number" and itemID > 0 then
-		local name = type(link) == "string" and link:match("%[([^%]]+)%]") or "Item " .. itemID
-		local argument = "item:" .. itemID
-		item = { name = name, text = "/use " .. argument, command = "/use", argument = argument,
-			role = "action", icon = actionIconFor("Pick up") }
-	elseif kind == "spell" or kind == "macro" then
-		local cursorKind, name, icon, _, scope = MV:CursorStep()
-		if cursorKind == "spell" then
-			item = { name = name, text = "/cast " .. name, command = "/cast", argument = name,
-				role = "action", icon = icon }
-		elseif cursorKind == "macro" then
-			local macro = MV:MakerFindMacro(name, scope)
-			if macro and macro.body and macro.body ~= "" then
-				item = { name = name, text = macro.body, role = "line", icon = icon }
-			end
+	if kind == "item" or kind == "spell" then
+		local command = kind == "item" and "/use" or "/cast"
+		local name = itemName or value
+		item = { name = name, text = command .. " " .. value, command = command, argument = value,
+			role = "action", icon = icon or actionIconFor("Pick up") }
+	elseif kind == "macro" then
+		local macro = MV:MakerFindMacro(value, scope)
+		if macro and macro.body and macro.body ~= "" then
+			item = { name = value, text = macro.body, role = "line", icon = icon }
 		end
 	end
 	if not item then return end
@@ -3661,7 +3654,7 @@ function UI:MakerSpellAtCursor()
 	local steps = MV:GetMaker().steps
 	for index, step in ipairs(steps) do
 		local row = self.makerRows[index]
-		if step.kind == "spell" and row and (CursorOver(row.plate) or CursorOver(row.node)) then return index end
+		if step.kind ~= "macro" and row and (CursorOver(row.plate) or CursorOver(row.node)) then return index end
 	end
 end
 
@@ -3992,6 +3985,9 @@ local function makerStepLabel(step)
 	if step.kind == "spell" then
 		return ("Cast %s"):format(step.value)
 	end
+	if step.kind == "item" then
+		return "Use " .. MV:MakerItemDetails(step.value)
+	end
 	return ("Macro  %s"):format(step.value)
 end
 
@@ -4029,6 +4025,25 @@ function UI:BuildMakerPanel(panel)
 	inner:SetPoint("TOPLEFT", 12, -121)
 	inner:SetPoint("BOTTOMRIGHT", -12, 8)
 
+	local copies = CreateFrame("Frame", nil, listPane)
+	copies:SetPoint("BOTTOMLEFT", 12, 8)
+	copies:SetPoint("BOTTOMRIGHT", -12, 8)
+	copies:SetHeight(26)
+	local box = ui:MakeEditBox(copies, 40, 24)
+	box:SetPoint("RIGHT")
+	box:SetMaxLetters(2)
+	box:SetText("1")
+	box:SetScript("OnEnterPressed", function(field) field:ClearFocus() end)
+	AttachTooltip(box, "Copies per drop", {
+		"Set the number of times to insert the saved block. The whole insertion can be undone together.",
+	})
+	local copiesLabel = Text(copies, 13, MUTED)
+	copiesLabel:SetPoint("LEFT")
+	copiesLabel:SetText("Copies per drop")
+	self.makerCopies, self.makerCopiesBox = copies, box
+	self.makerListContainer = inner
+	copies:Hide()
+
 	self.makerList = self:CreateList(inner, 48)
 	self.makerList:SetEmptyText("No macros yet - the Editor tab makes them.")
 	self.makerList.onAlternate = function(item)
@@ -4045,7 +4060,7 @@ function UI:BuildMakerPanel(panel)
 	local inspectorHint = Text(inspector, 15, MUTED)
 	inspectorHint:SetPoint("TOPLEFT", 12, -48)
 	inspectorHint:SetWidth(302)
-	inspectorHint:SetText("Select a spell node to choose its target and conditions.")
+	inspectorHint:SetText("Select a spell or item node to set its target and conditions.")
 	self.makerInspectorHint = inspectorHint
 	local picker = CreateFrame("Frame", nil, inspector)
 	picker:SetPoint("TOPLEFT", 12, -46)
@@ -4099,7 +4114,7 @@ function UI:BuildMakerPanel(panel)
 	dropText:SetPoint("LEFT", dropIcon, "RIGHT", 8, 0)
 	dropText:SetPoint("RIGHT", -10, 0)
 	dropText:SetWidth(420)
-	dropText:SetText("Drop a spell from your spellbook here")
+	dropText:SetText("Drop a spell or item here")
 
 	drop:SetScript("OnMouseUp", function() ui:MakerRun("add from cursor", ui.MakerTakeCursor) end)
 	drop:SetScript("OnReceiveDrag", function() ui:MakerRun("add from cursor", ui.MakerTakeCursor) end)
@@ -4364,9 +4379,9 @@ function UI:BuildMakerPanel(panel)
 	mode:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText("How the built macro runs", 1, 1, 1)
-		GameTooltip:AddLine("Priority - each press tries every step in order and casts the first that works. Spells and macros both fit.",
+		GameTooltip:AddLine("Priority tries the steps in order. It accepts spells, items, and macros.",
 			0.72, 0.70, 0.80, true)
-		GameTooltip:AddLine("Sequence - one spell per press, moving down the list and starting over. Spells only.",
+		GameTooltip:AddLine("Sequence accepts spells and items. WoW advances after a successful action.",
 			0.72, 0.70, 0.80, true)
 		GameTooltip:AddLine("Click to switch. The steps stay where they are.", 0.72, 0.70, 0.80, true)
 		GameTooltip:Show()
@@ -4416,7 +4431,7 @@ function UI:BuildMakerPanel(panel)
 			GameTooltip:AddLine(entry.label, 0.72, 0.70, 0.80, true)
 			GameTooltip:AddLine(entry.token == "target"
 				and "Click to use the default target. Drag to apply explicit [@target]."
-				or "Click to toggle. Drag to another spell node to apply.", 0.72, 0.70, 0.80, true)
+				or "Click to toggle. Drag to a spell or item node to apply.", 0.72, 0.70, 0.80, true)
 			GameTooltip:Show()
 		end)
 		button:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -4471,7 +4486,7 @@ function UI:BuildMakerPanel(panel)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetText("[" .. entry.token .. "]", 1, 1, 1)
 			GameTooltip:AddLine(entry.label, 0.72, 0.70, 0.80, true)
-			GameTooltip:AddLine("Click to toggle. Drag to another spell node to apply.", 0.72, 0.70, 0.80, true)
+			GameTooltip:AddLine("Click to toggle. Drag to a spell or item node to apply.", 0.72, 0.70, 0.80, true)
 			GameTooltip:Show()
 		end)
 		button:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -4562,6 +4577,8 @@ function UI:RefreshMaker()
 		local term = self:SearchTerm()
 		local source = self.makerSource or "macros"
 		local showSpells, showBlocks = source == "spells", source == "blocks"
+		showIf(self.makerCopies, showBlocks)
+		self.makerListContainer:SetPoint("BOTTOMRIGHT", -12, showBlocks and 40 or 8)
 		if self.activeTab == "maker" and self.searchPlaceholder then
 			self.searchPlaceholder:SetText(showBlocks and "Search blocks"
 				or showSpells and "Search spells" or SEARCH_LABELS.maker)
@@ -4577,7 +4594,7 @@ function UI:RefreshMaker()
 		end
 		self.makerList.showPayload = showBlocks
 		self.makerList.dragHint = insertAt and "Click to insert at the selected +, or drag to another gap."
-			or (showBlocks and "Click to append. Drag to insert. Right-click to remove.") or nil
+			or (showBlocks and "Drag the icon to insert using Copies per drop. Right-click to remove.") or nil
 		local available
 		if showSpells then
 			local ok, spells = pcall(makerSpellbook)
@@ -4653,17 +4670,23 @@ function UI:RefreshMaker()
 		if row then
 			if step then
 				row.stepIndex = index
-				row.stepIcon = step.icon
+				local name, icon = step.value, step.icon
+				if step.kind == "item" then
+					local itemName, itemIcon = MV:MakerItemDetails(step.value)
+					name, icon = itemName, icon or itemIcon
+				end
+				row.stepIcon = icon
 				row.number:SetText(tostring(index))
-				row.icon:SetTexture(step.icon or 134400)
+				row.icon:SetTexture(icon or 134400)
 				local bracket = MV:MakerConditionClause(step)
-				row.text:SetText(step.value)
+				row.text:SetText(name)
 				local target = step.target and step.target:gsub("^%l", string.upper) or "Current target"
-				local isSpell = step.kind == "spell"
-				row.summary:SetText(isSpell and target or (step.scope == "char" and "Character macro" or "Account macro"))
+				local hasInspector = step.kind ~= "macro"
+				row.summary:SetText(step.kind == "item" and ("Item · " .. target)
+					or hasInspector and target or (step.scope == "char" and "Character macro" or "Account macro"))
 				row.hasConditions = bracket ~= nil
-				showIf(row.cond, isSpell)
-				showIf(row.branch, isSpell)
+				showIf(row.cond, hasInspector)
+				showIf(row.branch, hasInspector)
 				if step.kind == "macro" and not MV:MakerFindMacro(step.value, step.scope) then
 					row.text:SetTextColor(1, 0.5, 0.45)
 				else
@@ -4954,8 +4977,8 @@ function UI:CreateMakerRow(index)
 		GameTooltip:AddLine(bracketNow
 			or "None - the step runs every time it is reached, on your current target.",
 			0.72, 0.70, 0.80, true)
-		if stepNow and stepNow.kind ~= "spell" then
-			GameTooltip:AddLine("Only spell steps carry a target or conditions: a macro's body applies its own.",
+		if stepNow and stepNow.kind == "macro" then
+			GameTooltip:AddLine("Set a saved macro's target or conditions in its macro text.",
 				1, 0.6, 0.5, true)
 		end
 		GameTooltip:Show()
@@ -5010,7 +5033,7 @@ function UI:CreateMakerRow(index)
 			for _, line in ipairs(lines) do
 				GameTooltip:AddLine(line, 0.72, 0.70, 0.80, true)
 			end
-			local action = step.kind == "spell" and "Click for Conditions." or "Click to open the source macro."
+			local action = step.kind == "macro" and "Click to open the source macro." or "Click for Conditions."
 			GameTooltip:AddLine(action .. " Drag the icon to reorder.", 0.75, 0.73, 0.82, true)
 		else
 			GameTooltip:AddLine(why or "Unavailable.", 1, 0.5, 0.45, true)
@@ -5041,7 +5064,7 @@ function UI:SelectMakerNode(index)
 		self:RefreshMaker()
 	end
 	self.makerReviewStep = nil
-	if step.kind == "spell" then return self:OpenMakerConditions(index, self.makerRows[index]) end
+	if step.kind ~= "macro" then return self:OpenMakerConditions(index, self.makerRows[index]) end
 	local macro, err = MV:MakerFindMacro(step.value, step.scope)
 	if not macro then return self:SetStatus(err or "Source macro is unavailable.", true) end
 	self.selectedMacroIndex = macro.index
@@ -5135,7 +5158,7 @@ function UI:MakerTakeCursor(position)
 	if not kind then
 		-- An empty cursor is not a mistake: the line says what to do instead of
 		-- going red, and clicking the sequence area stays silent (see the guards).
-		self:SetStatus(why or "Nothing on the cursor - drag a spell out of your spellbook, or click a macro on the left.", false)
+		self:SetStatus(why or "Drag a spell or item into the tree, or choose a macro on the left.", false)
 		return
 	end
 
@@ -5155,12 +5178,11 @@ function UI:MakerTakeCursor(position)
 	end
 	self:RefreshMaker()
 	self:RevealMakerNode(position or #MV:GetMaker().steps)
-	if position and kind == "spell" then self:OpenMakerConditions(position, self.makerRows[position]) end
-	if kind == "spell" then
-		self:SetStatus(("/cast %s added."):format(value), false, "success")
-	else
-		self:SetStatus(("Macro %s added."):format(value), false, "success")
+	local index = position or #MV:GetMaker().steps
+	if kind == "item" or (position and kind == "spell") then
+		self:OpenMakerConditions(index, self.makerRows[index])
 	end
+	self:SetStatus(makerStepLabel(MV:GetMaker().steps[index]) .. " added.", false, "success")
 end
 
 function UI:AddSelectedToMaker()
@@ -5199,7 +5221,12 @@ function UI:MakerAddMacro(item, openMaker, position)
 end
 
 function UI:InsertMakerBlock(item, position)
-	local ok, result = MV:InsertMakerBlock(item.key, position)
+	local cycles = tonumber(self.makerCopiesBox:GetText())
+	if not cycles then
+		self:SetStatus(("Choose a whole number from 1 to %d for Copies."):format(MV.MAKER_MAX_STEPS), true, "blocked")
+		return false
+	end
+	local ok, result = MV:InsertMakerBlock(item.key, position, cycles)
 	if not ok then
 		self:SetStatus(result, true, "blocked")
 		return false
@@ -5272,8 +5299,8 @@ function UI:ToggleMakerMode()
 	local maker = MV:GetMaker()
 	self:RefreshMaker()
 	self:SetStatus(maker.mode == "sequence"
-		and "Sequence - the macro casts one spell per press and starts over at the top. Spells only."
-		or "Priority - each press tries every step in order. Macros and spells both fit.")
+		and "Sequence advances to the next spell or item after the current action succeeds."
+		or "Priority tries the steps in order. It accepts spells, items, and macros.")
 end
 
 function UI:CommitMakerResetSeconds()
@@ -5320,12 +5347,17 @@ function UI:RefreshMakerConditions()
 	end
 
 	if self.makerCondHeader then
-		self.makerCondHeader:SetText(step.value)
-		self.makerCondIcon:SetTexture(step.icon or 134400)
+		local name, icon = step.value, step.icon
+		if step.kind == "item" then
+			local itemName, itemIcon = MV:MakerItemDetails(step.value)
+			name, icon = itemName, icon or itemIcon
+		end
+		self.makerCondHeader:SetText(name)
+		self.makerCondIcon:SetTexture(icon or 134400)
 	end
 	for token, button in pairs(self.makerTargetButtons or {}) do
 		button:SetActive((step.target or "target") == token)
-		button:SetAlpha(step.kind == "spell" and 1 or 0.4)
+		button:SetAlpha(step.kind ~= "macro" and 1 or 0.4)
 	end
 	for token, button in pairs(self.makerCondButtons or {}) do
 		local on = MV:MakerStepHasCondition(step, token)
@@ -5334,7 +5366,7 @@ function UI:RefreshMakerConditions()
 		-- Toggles that would contradict what is already on the step are dimmed: the
 		-- combination never fires, so offering it evenly would invite a dead step.
 		local blocked = not on and MV:MakerConditionConflicts(step.conditions, token)
-		button:SetAlpha(step.kind == "spell" and (blocked and 0.4 or 1) or 0.4)
+		button:SetAlpha(step.kind ~= "macro" and (blocked and 0.4 or 1) or 0.4)
 	end
 end
 
@@ -5395,7 +5427,7 @@ end
 
 function UI:ApplyMakerOption(position, option)
 	local step = MV:GetMaker().steps[position]
-	if not step or step.kind ~= "spell" then return end
+	if not step or step.kind == "macro" then return end
 	self:OpenMakerConditions(position, self.makerRows[position])
 	if option.target and step.target ~= option.target then
 		self:SetMakerTarget(option.target)
@@ -5503,7 +5535,7 @@ function UI:ReviewMakerProblem()
 		self:RevealMakerNode(position)
 		local maker = MV:GetMaker()
 		local step = maker.steps[position]
-		if step and step.kind == "spell" then
+		if step and step.kind ~= "macro" then
 			self:OpenMakerConditions(position, self.makerRows[position])
 		else
 			self.makerCondStep = nil

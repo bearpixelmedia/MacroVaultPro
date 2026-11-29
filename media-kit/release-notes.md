@@ -17,6 +17,11 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.96
+
+- Drag a bag item into Maker to add a reusable item node with its icon and item ID. Select the node to set its target and conditions.
+- Set Copies per drop in Maker's Blocks list to insert several copies of a saved block at one time. Undo insert removes the whole batch.
+
 ## 1.0.3.95
 
 - The error log labels errors from other addons and the WoW UI by source, even when WoW shortens the file path. Existing entries with a recognizable external source move out of MacroVaultPro's own error list.
