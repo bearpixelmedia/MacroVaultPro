@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <title>MacroVaultPro vault mark</title>
+  <defs>
+    <linearGradient id="plate" x1="36" y1="24" x2="218" y2="232" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#19243c"/>
+      <stop offset=".53" stop-color="#111626"/>
+      <stop offset="1" stop-color="#0a0d1b"/>
+    </linearGradient>
+    <radialGradient id="light" cx="128" cy="109" r="103" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#496b9b" stop-opacity=".47"/>
+      <stop offset="1" stop-color="#1a2140" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="55" y1="56" x2="194" y2="201" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#c2fff4"/>
+      <stop offset=".44" stop-color="#53e7d8"/>
+      <stop offset="1" stop-color="#af8cf4"/>
+    </linearGradient>
+    <linearGradient id="signal" x1="112" y1="102" x2="144" y2="177" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#edfff9"/>
+      <stop offset="1" stop-color="#85f5df"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="14" width="228" height="228" rx="54" fill="url(#plate)"/>
+  <rect x="14" y="14" width="228" height="228" rx="54" fill="url(#light)"/>
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="none" stroke="#364766" stroke-width="4"/>
+  <path d="M111 53 62 80v84l49 28m34 0 49-28V80l-49-27"
+        fill="none" stroke="#080b15" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M111 53 62 80v84l49 28m34 0 49-28V80l-49-27"
+        fill="none" stroke="url(#metal)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M95 111 128 163 161 111"
+        fill="none" stroke="#0c1624" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M95 111 128 163 161 111"
+        fill="none" stroke="url(#signal)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="95" cy="111" r="10" fill="#152839" stroke="#e8fff9" stroke-width="6"/>
+  <circle cx="161" cy="111" r="10" fill="#152839" stroke="#e8fff9" stroke-width="6"/>
+  <circle cx="128" cy="163" r="12" fill="#a2ffeb" stroke="#142737" stroke-width="4"/>
+  <circle cx="128" cy="163" r="4" fill="#f2fff9"/>
+  <path d="M128 45v12m0 131v12" stroke="#b798ff" stroke-width="6" stroke-linecap="round"/>
+</svg>

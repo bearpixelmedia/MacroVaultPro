@@ -12,9 +12,9 @@ ADDON_NAME = ADDON_NAME or "MacroVaultPro"
 MV = MV or _G.MacroVaultPro or {}
 _G.MacroVaultPro = MV
 
-MV.VERSION = "1.0.3.93"
+MV.VERSION = "1.0.3.94"
 -- Printed by /mvpro selftest so a report says which copy of the files is loaded.
-MV.BUILD = "2026-11-29an"
+MV.BUILD = "2026-11-29ao"
 
 -- Drag bookkeeping for /mvpro diag. A counter is bumped by the path that
 -- actually started or finished the drag, so a retest report can say which of
@@ -2069,28 +2069,14 @@ function MV:CreateMinimapButton()
 	button:EnableMouse(true)
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 
-	-- Dark plate behind the icon: the addon's own art is square, and a bare
-	-- square on top of a round minimap edge reads as a hole.
-	button.plate = button:CreateTexture(nil, "BACKGROUND")
-	button.plate:SetAllPoints(button)
-	button.plate:SetColorTexture(0.09, 0.08, 0.13, 0.95)
-
 	button.icon = button:CreateTexture(nil, "ARTWORK")
-	button.icon:SetPoint("TOPLEFT", 3, -3)
-	button.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+	button.icon:SetAllPoints(button)
 	button.icon:SetTexture(MINIMAP_ICON)
-	button.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-
-	button.skillRing = button:CreateTexture(nil, "OVERLAY")
-	button.skillRing:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-	button.skillRing:SetPoint("CENTER")
-	button.skillRing:SetSize(43, 43)
-	button.skillRing:SetVertexColor(0.72, 0.55, 1, 1)
 
 	local highlight = button:CreateTexture(nil, "HIGHLIGHT")
-	highlight:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
-	highlight:SetPoint("CENTER")
-	highlight:SetSize(41, 41)
+	highlight:SetTexture(MINIMAP_ICON)
+	highlight:SetAllPoints(button)
+	highlight:SetAlpha(0.25)
 	highlight:SetBlendMode("ADD")
 
 	button.angle = (MacroVaultProDB and type(MacroVaultProDB.minimapAngle) == "number")

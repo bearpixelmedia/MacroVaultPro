@@ -2,7 +2,7 @@
 
 | Field | Live value |
 | --- | --- |
-| Project name | Macro Vault Pro |
+| Project name | MacroVaultPro |
 | Slug | `macrovaultpro` |
 | Project ID | `1827533` |
 | Game and class | World of Warcraft Addons |
@@ -20,7 +20,7 @@ Build WoW macros in a drag-and-drop skill tree, set spell conditions, organize s
 
 ## Gallery
 
-These eight replacement images were captured in WoW Forever with MacroVaultPro 1.0.3.93 loaded and cropped to the addon window. Feature Maker, Macro Skills, and Sheet on the Description page.
+These eight replacement images were captured in WoW Forever with MacroVaultPro 1.0.3.93 loaded and cropped to the addon window. The author dashboard shows all eight, with Maker, Macro Skills, and Sheet featured on the Description page.
 
 | File | Title | Caption |
 | --- | --- | --- |
@@ -36,3 +36,5 @@ These eight replacement images were captured in WoW Forever with MacroVaultPro 1
 ## Current release
 
 [MacroVaultPro 1.0.3.92](https://www.curseforge.com/wow/addons/macrovaultpro/files/9915607) is tagged Release for Forever 1.60.1. The public download matches `dist/MacroVaultPro-1.0.3.92.zip`. The release notes are stored in `changelog-1.0.3.92.md`.
+
+[MacroVaultPro 1.0.3.93](https://www.curseforge.com/wow/addons/macrovaultpro/files/9916064) was submitted as a Release for Forever 1.60.1, with automatic publishing after approval. The release notes are stored in `changelog-1.0.3.93.md`.

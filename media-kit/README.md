@@ -3,7 +3,7 @@
 - [`curseforge-listing.md`](curseforge-listing.md) records the public summary, gallery captions, project fields, and release link.
 - [`curseforge-description.md`](curseforge-description.md) is the Markdown used in the author dashboard. [`curseforge-description.html`](curseforge-description.html) contains the same description in HTML.
 - [`screenshots/`](screenshots/) contains eight PNGs captured in WoW Forever with 1.0.3.93 loaded. The Welcome capture is 1192 × 596 and the other seven are 1192 × 736. Each image is cropped to the addon window.
-- [`images/avatar-400.png`](images/avatar-400.png) is the project logo. The larger avatar master, banner, and original illustrations remain in `images/`.
+- [`build/vault-mark.svg`](build/vault-mark.svg) is the editable logo source. [`images/avatar-400.png`](images/avatar-400.png) is the project avatar and [`images/avatar-1024.png`](images/avatar-1024.png) is the transparent large version. WoW uses a 64 px TGA for the addon list, minimap, and window header and a 256 px TGA for Welcome.
 - [`release-notes.md`](release-notes.md) stores release-specific entries. [`changelog-1.0.3.92.md`](changelog-1.0.3.92.md) is the cumulative changelog for the current public release.
 
 ## Updating the listing

@@ -150,7 +150,15 @@ if (-not (Test-Path $media)) { New-Item -ItemType Directory -Path $media | Out-N
 $iconPath = Join-Path $media "icon.tga"
 Save-Tga -Bitmap $icon -Path $iconPath
 $icon.Dispose()
-$art.Dispose()
+
+# Welcome uses the same mark at 256 px.
+$welcomeTexture = New-Square -Source $art -Size 256
+try {
+	Save-Tga -Bitmap $welcomeTexture -Path (Join-Path $media "welcome-logo.tga")
+} finally {
+	$welcomeTexture.Dispose()
+	$art.Dispose()
+}
 
 # ---- report --------------------------------------------------------------
 Get-ChildItem $out -Filter *.png | Sort-Object Name | ForEach-Object {
