@@ -17,6 +17,10 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.95
+
+- The error log labels errors from other addons and the WoW UI by source, even when WoW shortens the file path. Existing entries with a recognizable external source move out of MacroVaultPro's own error list.
+
 ## 1.0.3.94
 
 - Updated the MacroVaultPro logo on Welcome, the window header, the addon list, and the minimap. The teal vault mark stays readable on the small minimap button.

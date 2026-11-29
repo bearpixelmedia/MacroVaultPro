@@ -716,6 +716,55 @@ check("saved repeats fold on load", #folded == 1 and folded[1].count == 3
   and folded[1].when == "2026-01-01 10:00:00" and folded[1].last == "2026-01-03 10:00:00",
   tostring(#folded) .. " / " .. tostring(folded[1] and folded[1].count))
 
+do
+  local savedHandler, stack, originalCalls = nil, "", 0
+  local foreign = "...terface/AddOns/Blizzard_FrameXML/SecureTemplates.lua:561: attempt to call a nil value"
+  local own = "Interface/AddOns/MacroVaultPro/UI.lua:42: example"
+  local collectorFrame = "[Interface/AddOns/MacroVaultPro/Core.lua]:188: in function <Interface/AddOns/MacroVaultPro/Core.lua:185>"
+  local foreignFrame = "[Interface/AddOns/ForeverOneButtonPad/Core/Bindings.lua]:110: in function 'SelfTest'"
+  local ownFrame = "[Interface/AddOns/MacroVaultPro/UI.lua]:42: in function 'Build'"
+  local newline = string.char(10)
+  MacroVaultProDB.errors = {
+    { text = foreign .. newline .. collectorFrame .. newline .. foreignFrame, count = 3, when = "2026-01-02 10:00:00" },
+    { text = own, when = "2026-01-01 10:00:00" },
+  }
+  MacroVaultProDB.otherErrors = {}
+  MV:FoldPendingErrors()
+  check("saved misattributed errors move without losing the count or trace",
+    #MacroVaultProDB.errors == 1 and MacroVaultProDB.errors[1].text == own
+      and #MacroVaultProDB.otherErrors == 1 and MacroVaultProDB.otherErrors[1].count == 3
+      and MacroVaultProDB.otherErrors[1].source == "Blizzard_FrameXML"
+      and MacroVaultProDB.otherErrors[1].text:find(foreignFrame, 1, true) ~= nil)
+
+  seterrorhandler = function(handler) savedHandler = handler end
+  geterrorhandler = function() return function() originalCalls = originalCalls + 1 end end
+  debugstack = function(skip)
+    return skip >= 3 and stack or collectorFrame .. newline .. stack
+  end
+  MV.errorLogHooked = nil
+  MV:InstallErrorLog()
+  stack = ownFrame .. newline .. foreignFrame
+  savedHandler(foreign)
+  check("a shortened external error location takes precedence over a MacroVaultPro frame",
+    MacroVaultProDB.otherErrors[1].source == "Blizzard_FrameXML" and #MacroVaultProDB.errors == 1)
+  stack = "[C]: ?" .. newline .. foreignFrame
+  savedHandler("pathless foreign error")
+  check("pathless messages use the first addon frame after the logger",
+    MacroVaultProDB.otherErrors[1].source == "ForeverOneButtonPad"
+      and not MacroVaultProDB.otherErrors[1].text:find(collectorFrame, 1, true))
+  stack = foreignFrame
+  savedHandler(own)
+  check("an explicit MacroVaultPro error stays in the own log",
+    MacroVaultProDB.errors[1].source == "MacroVaultPro" and #MacroVaultProDB.errors == 2)
+  stack = "[C]: ?"
+  savedHandler("unattributed error")
+  local report = MV:ErrorsText()
+  check("external and unknown sources get distinct labels and the client handler still runs",
+    report:find("(ForeverOneButtonPad)", 1, true) and report:find("(unknown source)", 1, true)
+      and originalCalls == 4)
+  seterrorhandler, geterrorhandler, debugstack = nil, nil, nil
+end
+
 -- diag must say which window-skin pieces drew the window, and must still say
 -- something when Skin.lua never loaded.
 check("diag has a skin report", type(MV.SkinReport) == "function")

@@ -1,11 +1,12 @@
-# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.94)
+# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.95)
 
-Installed build: **MacroVaultPro 1.0.3.94**, stamp `[2026-11-29ao]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
+Installed build: **MacroVaultPro 1.0.3.95**, stamp `[2026-11-29ap]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
 
 ## 0. You are on the new build
 
 - [ ] `/reload`
-- [ ] `/mvpro selftest` reports `1.0.3.94`, build `2026-11-29ao`, interface `16001`.
+- [ ] `/mvpro selftest` reports `1.0.3.95`, build `2026-11-29ap`, interface `16001`.
+- [ ] Open `/mvpro errors` with a saved external Lua error. Check that the source name appears under **Other or unknown sources**. Verify that a fresh external error stays in that section and that its message and traceback are readable.
 - [x] Verify the new vault mark in the addon list, on the minimap, in the window header, and on Welcome. Click the minimap icon to open the window.
 - [ ] Pick up a saved macro. Check that the banner names it while it is on the cursor and clears after you place or cancel it. Reopen the window and verify the pickup instruction has cleared.
 - [ ] Open `/mvpro welcome` and click **Start with a class preset**. Check that Library opens in the same window.

@@ -12,9 +12,9 @@ ADDON_NAME = ADDON_NAME or "MacroVaultPro"
 MV = MV or _G.MacroVaultPro or {}
 _G.MacroVaultPro = MV
 
-MV.VERSION = "1.0.3.94"
+MV.VERSION = "1.0.3.95"
 -- Printed by /mvpro selftest so a report says which copy of the files is loaded.
-MV.BUILD = "2026-11-29ao"
+MV.BUILD = "2026-11-29ap"
 
 -- Drag bookkeeping for /mvpro diag. A counter is bumped by the path that
 -- actually started or finished the drag, so a retest report can say which of
@@ -48,16 +48,23 @@ MV.trim = trim
 --
 -- Attribution is best effort. The client's message usually carries the failing
 -- file, which is what decides between the two lists; a message without one falls
--- back to the traceback. Nothing is dropped: errors raised by another addon are
--- kept in their own list, and so is anything no name match could place.
+-- back to the traceback. Errors with an external or unknown source are kept
+-- apart from MacroVaultPro's own errors.
 -------------------------------------------------------------------------------
 
 local MAX_OWN_ERRORS   = 20
 local MAX_OTHER_ERRORS = 10
 local MAX_ERROR_CHARS  = 4000
+local OWN_ERROR_SOURCE = ADDON_NAME:lower()
 
 MV.pendingErrors      = MV.pendingErrors or {}
 MV.pendingOtherErrors = MV.pendingOtherErrors or {}
+
+local function errorSource(location)
+	-- WoW can abbreviate "Interface" to "...terface" in the error message.
+	-- Match the actual file location before the message body.
+	return location:match("^%s*%[?[^:\r\n]-%f[%a][Aa]dd[Oo]ns[/\\]([^/\\:%]]+)[/\\][^:\r\n]+:%d+")
+end
 
 local function ownStore()
 	if type(MacroVaultProDB) == "table" then
@@ -83,7 +90,7 @@ local function notice(message)
 	end
 end
 
-function MV:LogError(message, stack, unattributed)
+function MV:LogError(message, stack, unattributed, source)
 	local text = tostring(message or "unknown error")
 	stack = tostring(stack or "")
 	if stack ~= "" and not text:find(stack, 1, true) then
@@ -111,6 +118,7 @@ function MV:LogError(message, stack, unattributed)
 	else
 		entry = { when = stamp, last = stamp, count = 1, text = text, unattributed = unattributed and true or nil }
 	end
+	entry.source = source or entry.source
 	table.insert(list, 1, entry)
 	while #list > limit do
 		table.remove(list)
@@ -140,6 +148,7 @@ function MV:FoldRepeats()
 				local first = byText[key]
 				if first then
 					first.count = first.count + entry.count
+					first.source = first.source or entry.source
 					if entry.last and (not first.last or entry.last > first.last) then first.last = entry.last end
 					if entry.when and (not first.when or entry.when < first.when) then first.when = entry.when end
 				else
@@ -157,6 +166,21 @@ end
 -- once ADDON_LOADED has fired. Pending lists are newest-first, like the stores.
 function MV:FoldPendingErrors()
 	local own, other = ownStore(), otherStore()
+	local moved = false
+	for i = #own, 1, -1 do
+		local entry = own[i]
+		local source = type(entry) == "table" and errorSource(tostring(entry.text or ""))
+		if source and source:lower() ~= OWN_ERROR_SOURCE then
+			entry.source, entry.unattributed = source, true
+			table.insert(other, table.remove(own, i))
+			moved = true
+		end
+	end
+	for _, entry in ipairs(other) do
+		if type(entry) == "table" then
+			entry.source = entry.source or errorSource(tostring(entry.text or ""))
+		end
+	end
 	for i = #MV.pendingErrors, 1, -1 do
 		table.insert(own, 1, MV.pendingErrors[i])
 	end
@@ -164,9 +188,14 @@ function MV:FoldPendingErrors()
 		table.insert(other, 1, MV.pendingOtherErrors[i])
 	end
 	MV.pendingErrors, MV.pendingOtherErrors = {}, {}
+	MV:FoldRepeats()
+	if moved then
+		table.sort(other, function(a, b)
+			return (a.last or a.when or "") > (b.last or b.when or "")
+		end)
+	end
 	while #own > MAX_OWN_ERRORS do table.remove(own) end
 	while #other > MAX_OTHER_ERRORS do table.remove(other) end
-	MV:FoldRepeats()
 end
 
 -- Routes the client's error handler through the log. The original handler still
@@ -185,7 +214,8 @@ function MV:InstallErrorLog()
 	handler = function(message)
 		if not logging then
 			logging = true
-			local ok, stack = pcall(debugstack, 2, 20, 20)
+			-- Skip the logger itself even when the client omits debug.getinfo.
+			local ok, stack = pcall(debugstack, 3, 20, 20)
 			stack = (ok and type(stack) == "string") and stack or ""
 
 			-- The handler is the innermost frame in the traceback and its path is
@@ -203,8 +233,14 @@ function MV:InstallErrorLog()
 			-- The client puts the failing file in the message, which is the
 			-- reliable place to look. Only a message without one falls back to
 			-- the traceback.
-			local origin = text:match("Interface/AddOns/([^/]+)") or stack:match("Interface/AddOns/([^/]+)")
-			MV:LogError(text, stack, origin ~= ADDON_NAME)
+			local origin = errorSource(text)
+			if not origin then
+				for line in stack:gmatch("[^\n]+") do
+					origin = errorSource(line)
+					if origin then break end
+				end
+			end
+			MV:LogError(text, stack, not origin or origin:lower() ~= OWN_ERROR_SOURCE, origin)
 			logging = false
 		end
 		if original then return original(message) end
@@ -223,7 +259,7 @@ end
 MV:InstallErrorLog()
 
 local function appendEntry(lines, entry)
-	local tag = entry.unattributed and "  (not this addon)" or ""
+	local tag = entry.unattributed and ("  (" .. (entry.source or "unknown source") .. ")") or ""
 	local count = tonumber(entry.count) or 1
 	if count > 1 then
 		lines[#lines + 1] = ("[%s]%s  x%d  last seen %s"):format(
@@ -266,14 +302,14 @@ function MV:ErrorsText()
 		return table.concat(lines, "\n")
 	end
 
-	lines[#lines + 1] = ("%d own + %d from other addons  -  %d sightings  -  saved in WTF/Account/<account>/SavedVariables/MacroVaultPro.lua"):format(
+	lines[#lines + 1] = ("%d MacroVaultPro + %d other or unknown  -  %d sightings  -  saved in WTF/Account/<account>/SavedVariables/MacroVaultPro.lua"):format(
 		#own, #other, sightingsTotal(own) + sightingsTotal(other))
 	lines[#lines + 1] = ""
 
 	for _, entry in ipairs(own) do appendEntry(lines, entry) end
 
 	if #other > 0 then
-		lines[#lines + 1] = ("-- %d raised by another addon - listed so a bug report has them --"):format(#other)
+		lines[#lines + 1] = "-- Other or unknown sources --"
 		for _, entry in ipairs(other) do appendEntry(lines, entry) end
 	end
 
@@ -286,7 +322,7 @@ function MV:ShowErrors()
 	local own, other = ownStore(), otherStore()
 	local text = self:ErrorsText()
 	if self.UI and self.UI.ShowErrorLog then
-		self.UI:ShowErrorLog(text, ("%d own, %d other"):format(#own, #other))
+		self.UI:ShowErrorLog(text, ("%d MacroVaultPro, %d other or unknown"):format(#own, #other))
 	else
 		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 			self:PrintRaw(line)
