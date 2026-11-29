@@ -17,6 +17,297 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.89
+
+- Select Current in Maker to restore the default target. The preview updates immediately and keeps the existing built macro until you rebuild.
+- Editor keeps macro text above the line builder, and Maker, Library, and Tools give longer control labels more room.
+
+## 1.0.3.88
+
+- Maker centers its insertion buttons on the skill tree and keeps target and condition chips visible together beside the macro preview.
+- Editor opens with the Syntax palette visible, Library gives the preset preview more space, and the saved macro counts have their own line.
+- Shorter action label spacing makes small controls easier to read, and Welcome puts the vault beside a compact walkthrough.
+
+## 1.0.3.87
+
+- The window opens on WoW Forever, and the pickup banner clears when the macro leaves the cursor.
+- All eight tabs use Aurora colors and Inter fonts, with a teal Atlas marker on the active tab.
+
+## 1.0.3.86
+
+- All eight tabs use the Aurora palette, Inter typography, and the Atlas tab rail with a teal marker for the selected tab.
+- Maker uses a slim connected tree beside its Conditions and live preview. Sheet uses a tighter six-column grid, and Tools groups its actions in three columns.
+
+## 1.0.3.85
+
+- After you pick up a macro, a small banner names it and shows how to place it. The banner clears when the macro leaves your cursor.
+- Library shows when the selected preset is already saved in another scope and offers a shortcut to that copy.
+- Maker can open its last saved output directly in My macros, including while a changed draft is waiting for a rebuild.
+
+## 1.0.3.84
+
+- Welcome shows two ways to start a macro and where to put it on your action bar.
+- Library shows already-saved presets in the selected scope. The gold action picks up the saved copy or creates a new one. A name conflict points to Customize so you can save the preset under a different name.
+- Maker and Editor show the next step beside their main action, including when a rebuild is needed or an Editor draft is too long.
+- My macros offers a way out of empty searches. Sheet clears the pending placement when you filter out the selected macro.
+- Search the Macro Skills command index by slash command. Tools shows recent errors first within each group and keeps other addons' errors in the log.
+
+## 1.0.3.83
+
+- Welcome is the first tab. Its walkthrough shows how to pick a preset, build a macro in Maker, and put it on your action bar. Click a card to open the corresponding tab.
+- Click the startup checkbox or its label to skip Welcome on login and resume your last work tab when you open the addon.
+
+## 1.0.3.82
+
+- Welcome is now the first tab. Its walkthrough shows how to pick a preset, build a macro in Maker, and place it on your action bar.
+- Use the Welcome cards to open Library, Maker, My macros, Editor, Macro Skills, Sheet, or Tools. The startup checkbox lets you resume your last work tab when you open the addon.
+
+## 1.0.3.81
+
+- Library reuses a saved class preset after a UI reload and can add it to Maker without creating a second copy.
+
+## 1.0.3.80
+
+- Maker recognizes its built macro after a UI reload when WoW adds a trailing line break, so an unchanged sequence stays ready to pick up.
+
+## 1.0.3.79
+
+- Click a plus on Maker's tree to insert a spell, saved macro, or block at that spot. Drag icons directly into a gap or onto a spell step to apply a target or condition.
+- The macro preview highlights the code for the selected spell. Health thresholds explain which rules the WoW macro language supports.
+- Library shows when to use each preset, with input examples for common targeting and modifier patterns. Customize opens an editable draft, and Create & add to Maker puts a saved preset into the tree.
+- The gold action in Maker and Editor advances from building or saving to picking up the macro. In Maker, changes require a rebuild, and Review takes you to a step that needs attention.
+- An empty Maker tree starts with Add first step. Long condition brackets wrap in the macro preview.
+
+## 1.0.3.78
+
+- Local test build with an updated empty state and a wrapping Maker preview.
+
+## 1.0.3.77
+
+- Added Maker insertion controls, highlighted spell preview, Library preset examples, and build and pickup actions for local testing.
+
+## 1.0.3.76
+
+- Click the label or artwork on buttons, tabs, tool cards, and action rows. The welcome screen's **Open MacroVaultPro** button and preference label respond across their full width. Drag from the artwork on lists and Maker steps. Tooltips on the right column of Tools open toward the center of the window.
+- The welcome screen shows the installed version, opens Library, and has a preference to skip future welcomes. Use `/mvpro welcome` to reopen it.
+- Library offers 108 WoW Forever macro presets across nine class packs. **My class** puts presets for learned spells first. Preview presets, drag them into Editor, or create them in your chosen macro scope.
+- Save a range of Maker steps as a reusable block. Append it by clicking its row, or drag its icon between steps. Each copy keeps its targets, conditions, and macro scopes. **Undo insert** removes the most recent insertion.
+- The Syntax palette in Maker and Editor groups slash aliases, macro tokens, Lua expressions, spells, and objects into draggable pieces. Arrange them in **Build a line** and insert the result into your draft. Macro Skills lessons show examples for your class.
+
+## 1.0.3.75
+
+- Click buttons, tabs, tool cards, and action rows across their full width. The welcome screen's main button and preference respond to text clicks. Maker and Sheet still accept icon drags.
+
+## 1.0.3.74
+
+- The welcome screen shows the MacroVaultPro vault-door logo and confirms the installed version. Open Library with its main action or dismiss it with the top-right X. Check **Don't show this again** to skip it on future logins and reloads. Use `/mvpro welcome` to reopen it.
+- Library includes 108 WoW Forever presets across nine class packs. My class puts presets for learned spells first. Preview a preset, drag it into Editor, or create it in the macro scope you choose.
+
+## 1.0.3.68
+
+- Library includes 108 WoW Forever presets across nine class packs. My class brings presets for learned spells to the top. Class packs lets you browse the other classes.
+- Click a preset icon to preview its use and requirements. Edit it, drag it to the Editor icon, or create it in the macro scope you choose.
+
+## 1.0.3.66
+
+- Save a range of Maker steps as a named block. In the Blocks source, click the block icon to append it or drag it between steps. Targets, conditions, and macro scopes are preserved on each editable copy.
+- Preview a block's steps by hovering over its icon. Right-click the icon to remove the saved block after confirming.
+- Use Undo insert to take the last block insertion out of the tree in one click.
+
+## 1.0.3.64
+
+- Open Syntax in Maker or Editor to browse draggable slash aliases, macro tokens, Lua expressions, spells, objects, and examples. Arrange pieces in Build a line and insert the result into your draft.
+- Drag Library templates and Macro Skills lessons onto the Editor tab icon to stage them with their source artwork.
+- Drag Maker targets and conditions onto spell nodes. If a rule has no native macro conditional, the line builder explains why before insertion.
+
+## 1.0.3.63
+
+- Browse draggable slash aliases, macro tokens, Lua expressions, spells, saved macros, and examples in the paged Syntax palette.
+- Arrange action icons in Build a line, enter an argument, and insert the previewed result into the Editor draft.
+- Drag a Maker target or condition onto a spell node to apply it. The line builder explains when a rule has no native macro conditional.
+
+## 1.0.3.62
+
+- Open Syntax from Maker or Editor to search slash aliases, macro tokens, Lua expressions, spells, macros, and class examples.
+- Arrange action icons in Build a line, preview the macro text, and insert it into your draft. Add your own text and arguments with Add value.
+- Drag an existing Maker target or condition onto a spell node to apply it to that step.
+
+## 1.0.3.61
+
+- See a complete three-step Maker tree with the guide open. All six targets have readable labels, and the Conditions panel marks selected options beside the live macro preview.
+- Browse macros by their scope badges and see both slot counts on one line. Editor has taller fields and a clearer macro portrait.
+- Scan a larger numbered Sheet grid, clearer Tools cards, and a Macro Skills inspector that shows the selected lesson’s icon and class example.
+
+## 1.0.3.60
+
+- See Start, three steps, and Macro output together in Maker. The selected spell and its branch stay highlighted while you edit its conditions.
+- Set a target from the larger Conditions control and spot selected options by their checkmarks. Harm and Alive sit at the top, and the macro preview stays below the controls.
+- Browse macros by their scope badges, read larger editor fields and previews, find numbered Sheet slots more easily, and see clearer headings in Tools and Macro Skills.
+
+## 1.0.3.59
+
+- Fit the full three-step Maker draft on screen and give spell conditions more room above the live preview.
+
+## 1.0.3.58
+
+- Give a quick drop, save, or blocked action its own feedback even when it follows a navigation or pickup cue. Rapid repeats stay quiet.
+- Turn on Sound or Rumble in Tools to preview that cue and see whether WoW can use it.
+- See stronger selected tabs and rows, larger gold primary actions, clearer Maker and Macro Skills cards, a larger Sheet grid, and more defined Tools and macro editor panels.
+
+## 1.0.3.57
+
+- Click any Macro Skills lesson for a use case and example written for your class. The same example opens in Editor, including the example in Client command index.
+- See which Maker and Sheet drops will change the layout before releasing an icon. Dropping a macro back in its slot preserves the previous Undo.
+- Action icons respond on press, and confirmations and blocked actions are easier to see. Use the Tools footer to turn on sound or gamepad rumble, or turn on Reduce motion for steady feedback.
+
+## 1.0.3.56
+
+- Click the artwork itself to select actions and navigate all seven tabs. Drag a saved macro from My macros onto WoW's cursor for placement on an action bar.
+- Build macros in a connected tree. Add known spells or macros, drag tiles to reorder them, and set each spell's target and conditions beside the live macro preview.
+- Maker checks the previous output before reusing its slot and requires a rebuild before picking up a changed sequence.
+- Arrange macros on Sheet by dragging their icons into slots. Click a filled slot to open its macro, or right-click to clear it and use Undo to restore it.
+- Browse Library templates by category and open them in Editor. Editor shows unsaved changes and asks before replacing a modified draft.
+- Explore Macro Skills lessons for commands, conditions, and Lua, then open examples directly in Editor.
+- Get clearer results from the client tools, including the native Event Trace window and mouseover frame inspection.
+
+## 1.0.3.55
+
+- Gives Maker's Cursor target a visible icon in the Forever client.
+
+## 1.0.3.54
+
+- Gives Maker's reset and target labels more space beside their skill tiles.
+
+## 1.0.3.53
+
+- Maker and Sheet use square skill tiles for click and drag actions. Click the artwork to select an action or drag it to reorder steps and arrange macros.
+
+## 1.0.3.52
+
+- Fits action labels around their skill icons, keeping compact Maker controls readable without weakening the icon-first design.
+
+## 1.0.3.51
+
+- Turns clickable and draggable controls into action-skill icons with consistent rings, hover glows, and meaningful artwork across all seven workspaces and the minimap.
+- Makes draggable macro rows, Maker nodes, Sheet slots, and the spellbook drop target visibly distinct from passive cards.
+
+## 1.0.3.50
+
+- Allows both lines of Maker’s condition branch labels to render in WoW.
+
+## 1.0.3.49
+
+- Maker branches show the target and condition summary on separate lines.
+- Search fields are easier to read, selected rows and controls stand out, and My macros has larger action buttons.
+
+## 1.0.3.48
+
+- Refines the rounded Maker, Sheet, and Tools cards, keeps condition labels inside their controls, and emphasizes Try in Editor in Skills.
+
+## 1.0.3.47
+
+- Updates the seven workspaces with rounded surfaces, clearer action bars, and layouts based on the approved mockups.
+- Maker highlights the selected spell, shows its conditions on the tree branch, and offers a target menu and an Alive condition.
+
+## 1.0.3.46
+
+- Maker has larger spell nodes, stronger connectors, a separate preview card, and a shared build footer.
+- Tabs, section headings, macro rows, Sheet borders, and Skills branches have clearer visual hierarchy.
+
+## 1.0.3.45
+
+- Mouseover frame and Dump mouseover frame work with the current Forever client.
+- Event Trace closes MacroVaultPro so the native Event Log is visible.
+
+## 1.0.3.44
+
+- Maker can read spells dragged from the Forever spellbook.
+
+## 1.0.3.43
+
+- Right-click a Sheet slot to clear it, and use Undo to put it back.
+- Maker and Sheet dismiss the old tooltip when you drop a step or macro.
+
+## 1.0.3.42
+
+- Keep the conditions hint inside the inspector, label spell search, and give Maker's Remove button its own input area inside each node.
+
+## 1.0.3.41
+
+- Read known spells through the current client spellbook API while retaining the legacy reader.
+
+## 1.0.3.40
+
+- Use one paint layer per button to keep gold primary actions visible in WoW.
+- Sharpen the Maker path and Skills branches, widen Sheet cells, and increase macro text legibility.
+
+## 1.0.3.39
+
+- Rebuild navigation and controls with explicit paint layers and readable labels. Rebuild all seven layouts with larger type, section headers, and search inside the relevant source panel.
+- Give the Sheet a larger numbered grid, put Editor scope beside the name and icon, and separate tool runs from diagnostic actions.
+
+## 1.0.3.38
+
+- Apply the charcoal and violet mockup design to all seven tabs with top navigation and gold primary actions.
+- Put the Maker tree between a searchable macro and spell picker and a docked conditions inspector with live macro preview.
+- Add Library categories and scope choices, rearrange Editor actions, center the Sheet grid, and widen Tools and Skills.
+
+## 1.0.3.37
+
+- Fit the window to the screen, label the navigation tabs, and let players hide or show the guide.
+- Add a search clear button, reveal newly added Maker nodes, and report canceled drops.
+- Add Reload saved for Editor drafts, distinguish Library editing from creation, and support Sheet placement by clicking an empty slot.
+- Add Previous and Next in Skills and surface Error log and Diagnostics in Tools.
+
+## 1.0.3.36
+
+- Delete the selected macro from My macros after confirming the action.
+- Clear the current Editor draft and start fresh while keeping saved macros.
+
+## 1.0.3.35
+
+- Follow three steps on every tab, from finding or building a macro to saving it and placing it on an action bar.
+- Follow in-window instructions for spell conditions and for copying or loading a Maker share line.
+
+## 1.0.3.34
+
+- Build macros in a connected tree with numbered action nodes and a Conditions branch for each spell. Drag nodes to reorder the generated macro.
+
+## 1.0.3.33
+
+- Preview Maker insertion and Sheet placement, replacement or swap before release. Scroll long Maker sequences during a drag and preserve the scope of macros dragged from the native cursor.
+- Add Macro Skills with three branches, a client slash alias index and examples you can open in Editor.
+
+## 1.0.3.32
+
+- Give each searchable tab its own query and clear Library selection when no templates match.
+- Show when Maker needs a build, support undo after clearing the steps, and preserve the old reset time on Escape.
+- Show unsaved Editor changes and ask for a save before pickup.
+- Open filled Sheet slots directly in My macros and reuse the created macro when retrying a failed Library pickup.
+- Explain chat restrictions in Tools and confirm before clearing the error log from its window.
+
+## 1.0.3.31
+
+- Verify the previous Maker output before reusing its slot. Create a new macro when the scope changes or the old output cannot be verified.
+- Require confirmation before replacing an unsaved Editor draft.
+- Require a rebuild before picking up a changed sequence.
+
+## 1.0.3.30
+
+- Refuse Editor saves and pickup when the macro in the original slot has changed.
+- Keep the macro detail pane tied to the search results.
+- Pick up the last macro built in the current session without writing it again.
+- Use violet controls and side tabs to match the gallery palette.
+
+## 1.0.3.29
+
+- Apply the violet palette on fallback panels, label the current tab, and show the version in the window footer.
+
+## 1.0.3.28
+
+- Add the selected account or character macro to the end of the sequence straight from My macros.
+- Bring the CurseForge gallery's violet accents and dark panels into the add-on.
+
 ## 1.0.3.27
 
 - **A tool that has to go through your chat box waits until combat is over.**

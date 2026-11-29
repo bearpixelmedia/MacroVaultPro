@@ -10,10 +10,11 @@ const corePath = path.join(root, "MacroVaultPro", "Core.lua");
 const uiPath = path.join(root, "MacroVaultPro", "UI.lua");
 const skinPath = path.join(root, "MacroVaultPro", "Skin.lua");
 const libPath = path.join(root, "MacroVaultPro", "Library.lua");
+const presetsPath = path.join(root, "MacroVaultPro", "ClassPresets.lua");
 const tocPath = path.join(root, "MacroVaultPro", "MacroVaultPro.toc");
 let failed = false;
 
-for (const file of [corePath, uiPath, skinPath, libPath]) {
+for (const file of [corePath, uiPath, skinPath, libPath, presetsPath]) {
   const name = path.basename(file);
   try {
     luaparse.parse(fs.readFileSync(file, "utf8"), { luaVersion: "5.1" });
@@ -196,7 +197,8 @@ EditMacro = function(index, name, icon, macroBody)
 end
 MV.GetMacro = function(self, index)
   if index ~= 9 then return nil end
-  return { index = 9, name = created.name, icon = created.icon, body = created.body, scope = "account" }
+  local current = created.edited or created
+  return { index = 9, name = current.name, icon = current.icon, body = current.body, scope = "account" }
 end
 
 local index = MV:BuildMakerMacro()
@@ -205,6 +207,14 @@ check("default name", created.name == "MV Combo", created.name)
 check("first step icon used when none chosen", created.icon == 135812, tostring(created.icon))
 check("built body", created.body == "#showtooltip" .. NL .. "/cast Fireball", created.body)
 check("account scope", not created.perChar)
+MV.maker = nil
+local persisted = MV:GetMaker()
+check("a reload retains the exact last built recipe and chosen artwork",
+  persisted.builtRecipe == MV:ExportMakerString(persisted) and persisted.builtDraftIcon == 135812)
+local clientLineBreak = string.char(13, 10)
+created.body = created.body:gsub(NL, clientLineBreak) .. clientLineBreak
+check("the terminal line break WoW adds on reload still matches the verified output",
+  MV:MatchesMakerOutput(persisted, MV:GetMacro(index)))
 
 MV:AddMakerStep("spell", "Frostbolt", 116)
 local rebuilt = MV:BuildMakerMacro()
@@ -246,6 +256,27 @@ check("rename renames the macro in place",
   created.edited ~= nil and created.edited.name == "Combo Two", created.edited and created.edited.name)
 check("rename creates no second macro", creates == 0, creates)
 
+local accountOutput = created.edited
+local maker = MV:GetMaker()
+CreateMacro = function(_, _, _, perChar)
+  creates = creates + 1
+  check("scope change creates in character scope", perChar == true)
+  return nil
+end
+maker.scope = "char"
+check("scope change never edits the account output",
+  MV:BuildMakerMacro() == nil and creates == 1 and created.edited == accountOutput)
+maker.scope = "account"
+created.edited = { name = accountOutput.name, icon = accountOutput.icon, body = "/use 99" }
+local replacement = created.edited
+CreateMacro = function()
+  creates = creates + 1
+  return nil
+end
+check("a same-name slot replacement is never edited",
+  MV:BuildMakerMacro() == nil and creates == 2 and created.edited == replacement)
+created.edited = accountOutput
+
 -- two macros sharing a name: the step's scope decides which body is used
 function MV:GetMacros(self)
   return {
@@ -278,6 +309,13 @@ local ck, cv, ci, cwhy = MV:CursorStep()
 check("cursor miss reports its reason in the fourth slot",
   ck == nil and cwhy ~= nil and tostring(cwhy):find("does not report") ~= nil, tostring(cwhy))
 
+Enum = { SpellBookSpellBank = { Player = 0 } }
+C_SpellBook = { GetSpellBookItemInfo = function(slot, bank)
+  if slot == 2 and bank == 0 then return { name = "Blood Fury", iconID = 135726, spellID = 20572 } end
+end }
+GetCursorInfo = function() return "spell", 2, "spell" end
+local spellKind, spellName, spellIcon = MV:CursorStep()
+check("a native spellbook slot resolves to the picked spell", spellKind == "spell" and spellName == "Blood Fury" and spellIcon == 135726)
 GetCursorInfo = function() return nil end
 local ek, ev, ei, ewhy = MV:CursorStep()
 check("empty cursor explains itself in the fourth slot",
@@ -332,6 +370,9 @@ check("sequence mode keeps the showtooltip header",
   seqBody:sub(1, 12) == "#showtooltip", seqBody:sub(1, 12))
 check("sequence mode skips the per-step cast lines", seqBody:find("/cast Frostbolt") == nil, seqBody)
 check("mode is saved", MacroVaultProDB.maker.mode == "sequence", MacroVaultProDB.maker.mode)
+local preview, _, start, finish = MV:ComposeMaker(MV:GetMaker(), 2)
+check("sequence preview marks the exact entry after the reset prefix and preceding spell",
+  start and finish and preview:sub(start, finish) == "Fireball")
 
 MV:AddMakerStep("macro", "Trinket 1", 135000)
 local seqBody2, seqProblems2 = MV:ComposeMaker()
@@ -598,6 +639,52 @@ check("@none is not read back as no target",
 check("none writes no reset clause",
   MV:ResetClause() == "" and next(MV:GetMaker().resets) == nil, MV:ResetClause())
 
+do
+  local prior = MV:ExportMakerString()
+  MV:ClearMakerSteps()
+  MV:AddMakerStep("spell", "Attack", 1)
+  MV:AddMakerStep("spell", "Frostbolt", 2)
+  MV:SetMakerStepTarget(2, "mouseover")
+  MV:ToggleMakerStepCondition(2, "harm")
+  MV:AddMakerStep("macro", "Heal", 3, nil, "char")
+  local saved = MV:SaveMakerBlock("  Opener  ", 2, 3)
+  local duplicate = MV:SaveMakerBlock("opener", 1, 1)
+  check("a block stores the chosen range and refuses a duplicate name",
+    saved and #saved.steps == 2 and saved.name == "Opener" and not duplicate
+      and saved.steps[1].icon == 2 and saved.steps[2].scope == "char")
+  check("block save validates its range and does not change the current sequence",
+    not MV:SaveMakerBlock("Bad range", 3, 2) and #MV:GetMaker().steps == 3)
+  MV:ToggleMakerStepCondition(2, "harm")
+  MV:ClearMakerSteps()
+  MV:AddMakerStep("spell", "Attack", 1)
+  MV.maker = nil
+  local inserted, count = MV:InsertMakerBlock("opener", 1)
+  local steps = MV:GetMaker().steps
+  check("a saved block inserts at the requested step after reloading the draft",
+    inserted and count == 2 and steps[1].value == "Frostbolt" and steps[2].scope == "char"
+      and steps[3].value == "Attack" and steps[1].target == "mouseover"
+      and MV:MakerStepHasCondition(steps[1], "harm"))
+  MV:ToggleMakerStepCondition(1, "harm")
+  MV:InsertMakerBlock("opener")
+  check("each inserted copy has independent conditions",
+    not MV:MakerStepHasCondition(steps[1], "harm") and MV:MakerStepHasCondition(steps[4], "harm")
+      and MV:MakerStepHasCondition(saved.steps[1], "harm"))
+  while #steps < MV.MAKER_MAX_STEPS - 1 do MV:AddMakerStep("spell", "Attack", 1) end
+  local full, limit = MV:InsertMakerBlock("opener", 1)
+  check("a block that would exceed the limit inserts nothing",
+    full == false and limit:find("1 free", 1, true) and #steps == MV.MAKER_MAX_STEPS - 1)
+  MV:GetMakerBlocks().invalid = { name = "Invalid", steps = { saved.steps[1], {} } }
+  MV:RemoveMakerStep(#steps)
+  local invalid = MV:InsertMakerBlock("invalid", 1)
+  check("an invalid later step cannot insert an earlier step",
+    invalid == false and #steps == MV.MAKER_MAX_STEPS - 2)
+  check("removing the source block keeps its inserted copies",
+    MV:RemoveMakerBlock("opener") and not MV:InsertMakerBlock("opener")
+      and steps[1].value == "Frostbolt" and steps[4].value == "Frostbolt")
+  MV:RemoveMakerBlock("invalid")
+  MV:ImportMakerString(prior)
+end
+
 -- a repeated error folds into one entry with a count and a last-seen time
 MacroVaultProDB.errors, MacroVaultProDB.otherErrors = {}, {}
 MV:LogError("Interface/AddOns/Other/Core.lua:7: boom", "", true)
@@ -613,6 +700,9 @@ check("the repeat records when it was last seen", type(otherLog[2].last) == "str
 check("the log text shows the count", MV:ErrorsText():find("x3", 1, true) ~= nil)
 check("the header counts every sighting", MV:ErrorsText():find("4 sightings", 1, true) ~= nil,
   MV:ErrorsText())
+local renderedLog = MV:ErrorsText()
+check("the newest error in the group is visible first",
+  renderedLog:find("9: different", 1, true) < renderedLog:find("7: boom", 1, true))
 
 -- a log written by an older build folds its duplicates when it loads
 MacroVaultProDB.otherErrors = {
@@ -654,6 +744,41 @@ end
 check("the library splits into the documented 10 / 11 / 5",
   groups.Targeting == 10 and groups.Utility == 11 and groups.Development == 5,
   tostring(groups.Targeting) .. "/" .. tostring(groups.Utility) .. "/" .. tostring(groups.Development))
+
+do
+  local priorUnitClass = UnitClass
+  local labels, ids = {}, {}
+  check("the class library ships all nine Forever class packs", #MV.CLASS_MACRO_PACKS == 9)
+  for _, pack in ipairs(MV.CLASS_MACRO_PACKS) do
+    UnitClass = function() return pack.label, pack.id end
+    check(pack.label .. " resolves to its pack of 12 presets",
+      MV:PlayerClassMacroPack() == pack and #pack.presets == 12)
+    for _, preset in ipairs(pack.presets) do
+      check(preset.class .. " / " .. preset.label .. " fits and is distinct",
+        preset.classToken == pack.id and not ids[preset.id] and not labels[preset.label:lower()]
+          and #preset.label <= MV.MAX_NAME and #preset.body <= MV.MAX_BODY
+          and preset.body:find("#showtooltip ", 1, true) == 1
+          and not preset.body:find("/run", 1, true) and #preset.desc > 15,
+        #preset.label .. " name bytes / " .. #preset.body .. " body bytes")
+      ids[preset.id], labels[preset.label:lower()] = true, true
+    end
+  end
+  UnitClass = function() return "Unknown", "UNKNOWN" end
+  check("an unsupported class has no misleading current pack", MV:PlayerClassMacroPack() == nil)
+  UnitClass = priorUnitClass
+end
+
+for _, branch in ipairs(MV.MACRO_SKILL_BRANCHES) do
+  for _, skill in ipairs(branch.lessons) do
+    if not skill.commandIndex then
+      check("the " .. skill.label .. " example fits the macro body", #skill.body <= MV.MAX_BODY)
+      local script = skill.body:match("^/run (.+)$")
+      if script then
+        check("the " .. skill.label .. " example is valid Lua", load(script) ~= nil)
+      end
+    end
+  end
+end
 
 -- The description promises a bounded log: 20 of the addon's own errors and 10
 -- raised elsewhere. Log past both limits and read what the stores keep.
@@ -753,7 +878,10 @@ lualib.luaL_openlibs(L);
 const librarySource = fs
   .readFileSync(libPath, "utf8")
   .replace("local ADDON_NAME, MV = ...", 'local ADDON_NAME, MV = "MacroVaultPro", MacroVaultPro');
-const src = stubs + coreSource + "\n" + librarySource + "\n" + tests;
+const presetsSource = fs.readFileSync(presetsPath, "utf8");
+const src = stubs + coreSource + "\n" + librarySource
+  + "\nunpack = table.unpack\nlocal function classPresets(...)\n" + presetsSource
+  + "\nend\nclassPresets('MacroVaultPro', MacroVaultPro)\n" + tests;
 if (lauxlib.luaL_loadstring(L, to_luastring(src)) !== lua.LUA_OK) {
   console.log("FAIL load: " + to_jsstring(lua.lua_tostring(L, -1)));
   process.exit(1);

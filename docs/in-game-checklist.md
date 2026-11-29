@@ -1,11 +1,103 @@
-# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.27)
+# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.89)
 
-Installed build: **MacroVaultPro 1.0.3.27**, stamp `[2026-11-28ac]` — the released 1.0.3 is `[2026-11-27ab]`; **One Button Pad 0.1.1**, stamp `[2026-11-28a]` — a separate addon, checked in section 5 of the same reload. Everything below is reachable on **one reload**, in this order. Tick what passes; for anything clipped, overlapping or refused, note the section and the exact text so it can be fixed against a version number.
+Installed build: **MacroVaultPro 1.0.3.89**, stamp `[2026-11-29aj]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
 
 ## 0. You are on the new build
 
 - [ ] `/reload`
-- [ ] `/mvpro selftest` reports `1.0.3.27`, build `2026-11-28ac`, interface `16001`
+- [ ] `/mvpro selftest` reports `1.0.3.89`, build `2026-11-29aj`, interface `16001`.
+- [ ] Pick up a saved macro. Check that the banner names it while it is on the cursor and clears after you place or cancel it. Reopen the window and verify the pickup instruction has cleared.
+- [ ] Open `/mvpro welcome` and click **Start with a class preset**. Check that Library opens in the same window.
+- [ ] Click tab labels and the action labels in My macros, Library, Editor, Tools, and Skills. Drag a macro icon from My macros and verify it uses the native action-bar cursor.
+- [ ] In Maker and Sheet, click a source row's text to act on the item and drag from its icon to add, move, or reorder. In Maker, click a spell step's text to open Conditions.
+- [ ] Click a + between Maker steps, choose Spells, and click a spell to insert it there. Drag a condition onto its step. Check that the selected step's code is highlighted and the health-threshold control explains what WoW supports.
+- [ ] Read **When to use it** on a class preset. Use **Create & add to Maker** in priority mode and verify the matching saved macro appears in the tree.
+- [ ] Open all eight tabs. On the seven work tabs, each three-step guide changes with the tab and fits above the controls at your usual UI scale. Welcome has its own walkthrough.
+- [ ] Select a disposable macro in My macros. Click Delete, then Confirm delete. Verify it disappears from My macros.
+- [ ] Edit a saved macro and change the draft. Click Clear twice when prompted. Verify the Editor opens a blank draft and the saved macro still has its original text.
+
+## Maker blocks
+
+- [ ] Save a two-step range containing a spell with conditions and a macro. Reload and find it under Blocks. Hover over its icon to see the step list.
+- [ ] Drag the block between existing nodes. Check that the inserted steps are in order and the spell's target and conditions are preserved. Edit the inserted spell and click the block row to append a fresh copy.
+- [ ] Try dropping that block with only one slot free. The draft should stay the same. Removing a saved block via its icon should ask for confirmation and leave the inserted nodes in place.
+- [ ] Insert a block, then click Undo insert. The original tree and macro preview should come back.
+
+## Class presets
+
+- [ ] Open Library and confirm My class shows 12 presets for your class. Check that a learned spell appears first and an unlearned one names the spell you need.
+- [ ] Save a class preset and reload the UI. In the same scope, check that the gold action says **Pick up** and **View saved macro** opens its existing slot. Use **Add to Maker** and verify that the macro count stays the same.
+- [ ] Select a scope where the preset is absent. Check **Create & pick up** and the shortcut to the existing copy. Use the shortcut and check that it restores **Pick up** without an extra macro.
+- [ ] Click Class packs, open another class from its icon, and search by role. Click General to get back to the shared macros.
+- [ ] Drag a class preset's icon onto Editor and insert the draft. Try Create on a preset you want to keep, then use the same action again to verify it reuses the saved macro.
+
+## Welcome
+
+- [ ] Reload with **Skip Welcome on startup** unchecked. The main window should open on Welcome, the first tab. Check the large transparent logo, all three steps, the shortcut cards, and the close X.
+- [ ] Click **Build a macro in Maker** and **Put your macro on the action bar** from Welcome. Check that they open Maker and My macros in the same window.
+- [ ] Open Maker, return to Welcome, and click the words **Skip Welcome on startup**. Close with the X and reload. Open MacroVaultPro and check that it resumes Maker. The Welcome tab and `/mvpro welcome` should still work.
+
+## Mockup design build
+
+- [ ] Open all eight top tabs. Verify the active tab, purple panels, and gold primary controls. Check that the guides on work tabs can be shown without covering controls.
+- [ ] In Maker, use Macros and Spells in Add steps. Add or drag a known spell and select its node. Check that Conditions opens in the right inspector and the preview below updates.
+- [ ] Build a Maker draft, change the tree, and click **View saved macro**. Check that My macros displays the original slot and contents. Return to Maker, which should still offer **Rebuild macro**.
+- [ ] In Library, switch category and scope. In Editor, confirm Save macro remains available with an unsaved draft. Verify the Sheet grid, Tools cards, and Skills branches fit at your usual UI scale.
+
+## Ten UX passes
+
+- [ ] At your normal and a smaller UI scale, verify the window fits, all seven top tabs are visible, and Hide guide gives the panels more room. Close and reopen to check that preference persists.
+- [ ] Type a search and click its clear button. Verify it clears only the current tab and restores focus to search.
+- [ ] With a scrollable Maker tree, click a macro or drop a spell to append it. Verify the new node scrolls into view. Release a drag outside Maker or Sheet and confirm nothing changes.
+- [ ] Edit a saved macro and use Reload saved. The first click must preserve the draft and the second must reopen the saved version. Customize in Library should open a draft. Saving that draft should change the gold action to Pick up.
+- [ ] In Sheet, select a macro and click an empty slot. Verify placement, then undo it. Clicking a filled slot still opens the macro.
+- [ ] In Skills, use Previous and Next across branches. In Tools, open Error log and run Diagnostics.
+
+## My macros to Maker
+
+- [ ] Select an account or character macro in My macros and click **Add to Maker**. Maker opens with the macro appended to the existing steps. Verify the preview, then build and pick it up.
+- [ ] With a full sequence, click **Add to Maker** again. My macros stays open and reports the limit.
+- [ ] Verify that the violet highlights and dark panels are legible and the five buttons fit below the macro body.
+
+## Maker tree
+
+- [ ] Open Maker. Confirm the tree shows Start and Macro output with a visible line between them.
+- [ ] Add a spell and a macro. Verify their numbered nodes have icons and summaries. Only the spell should have a Conditions branch.
+- [ ] Click the spell node or its Conditions branch and select a target. Verify the syntax updates on the node and in the generated macro preview.
+- [ ] Drag to the gap between nodes, drag to the end, then Build. Confirm the macro text follows the tree order.
+
+## Drag and Macro Skills
+
+- [ ] Drag a macro from the Maker list above and below another step. Verify the violet insertion line matches the final order. Hold near the edge to scroll the sequence.
+- [ ] Drag from the spellbook and the native macro window into Maker. Verify account and character macros with the same name keep the scope of the one dragged.
+- [ ] Drag a Sheet macro into an empty cell, then onto an occupied cell. The ghost should show Place in or Swap with and the active cell should be highlighted. Start a drag and close the window, then reopen to confirm the ghost and marker are gone.
+- [ ] Open Skills from Maker and Editor. Visit all three branches, scroll the Client command index, and use Try in Editor on Arrays. Confirm the draft guard still triggers if Editor contains unsaved changes.
+- [ ] Click every lesson icon, including Client command index. Confirm each has a use case and example for the logged-in class, and Try in Editor opens that example.
+- [ ] In Tools, enable Sound and Rumble independently and exercise a drag or build. With Reduce motion enabled, check that status colors and drag highlights remain visible with no confirmation flash.
+- [ ] Toggle Sound and Rumble on independently for a preview. Check for a sound with Sound enabled and one short pulse with a supported controller connected and enabled in WoW. Follow with a short Maker or Sheet drag and confirm the drop cue remains distinct.
+
+## UI and workflow audit
+
+- [ ] Open via the minimap, switch through all six tabs, then close and reopen on the last tab. Confirm the active tab, heading, footer, and window controls remain legible.
+- [ ] Search My macros, Maker, Library, and Sheet independently. Verify each restores its own search, Escape clears it, an empty result has no actionable hidden selection, and a normal refresh preserves the list scroll position.
+- [ ] In Maker, edit the name, scope, or steps after building. Check that Pick up changes to Rebuild macro. Clear the steps, then use Undo clear and verify order, icons, and conditions return.
+- [ ] In Editor, change a field. Check Unsaved changes appears, Pick up asks you to save, and the indicator clears after saving.
+- [ ] Open a filled Sheet slot while My macros has a conflicting search. Verify it opens the correct macro.
+- [ ] In Tools, confirm the combat note is visible. Open the error log and check the hint clears the Close button. Clear log should ask for a second click. Close or Copy cancels the prompt.
+
+## Maker rebuild and Editor drafts
+
+- [ ] Build twice in the same scope and confirm the second build updates the same macro. Switch scope and verify Build creates in the new scope.
+- [ ] Change the built macro in the native macro window. Build again and verify the edited macro is preserved.
+- [ ] Type in Editor, click New, and verify the draft survives the first click. Repeat New and confirm it clears. Repeat with Duplicate and a Library template.
+- [ ] Build a sequence, change a step, and confirm the gold button offers Rebuild macro. Rebuild and verify pickup works in the same slot.
+
+## Editor, search, and pickup
+
+- [ ] Open a macro in Editor, then edit it in the native macro window. Save and Pick up in the add-on should refuse while preserving the draft.
+- [ ] Search My macros for a different macro, then for a term with no matches. The detail follows the visible selection and clears when there are no matches.
+- [ ] After a reload, use Pick up on a previously built, unchanged draft. Then change a step and reload again. Verify that the gold button calls for a rebuild.
+- [ ] Check the violet buttons, selected side tab, and window rule. Button labels should fit and stay legible on hover and press.
 
 ## 1. Maker card — 1.0.3.12, 1.0.3.13, 1.0.3.15
 

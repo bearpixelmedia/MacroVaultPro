@@ -12,9 +12,9 @@ ADDON_NAME = ADDON_NAME or "MacroVaultPro"
 MV = MV or _G.MacroVaultPro or {}
 _G.MacroVaultPro = MV
 
-MV.VERSION = "1.0.3.27"
+MV.VERSION = "1.0.3.89"
 -- Printed by /mvpro selftest so a report says which copy of the files is loaded.
-MV.BUILD = "2026-11-28ac"
+MV.BUILD = "2026-11-29aj"
 
 -- Drag bookkeeping for /mvpro diag. A counter is bumped by the path that
 -- actually started or finished the drag, so a retest report can say which of
@@ -116,9 +116,10 @@ function MV:LogError(message, stack, unattributed)
 		table.remove(list)
 	end
 
+	-- Keep other addons' traces available without interrupting the player.
 	-- A mistake repeated every frame must not flood the chat frame.
 	local now = (type(time) == "function" and time()) or 0
-	if now - (self.errorNotice or 0) > 3 then
+	if not unattributed and now - (self.errorNotice or 0) > 3 then
 		self.errorNotice = now
 		notice("|cffff8080error logged|r - /mvpro errors to copy it")
 	end
@@ -202,13 +203,8 @@ function MV:InstallErrorLog()
 			-- The client puts the failing file in the message, which is the
 			-- reliable place to look. Only a message without one falls back to
 			-- the traceback.
-			local ours
-			if text:find("Interface/AddOns/", 1, true) then
-				ours = text:find("MacroVaultPro", 1, true) ~= nil
-			else
-				ours = stack:find("MacroVaultPro", 1, true) ~= nil
-			end
-			MV:LogError(text, stack, not ours)
+			local origin = text:match("Interface/AddOns/([^/]+)") or stack:match("Interface/AddOns/([^/]+)")
+			MV:LogError(text, stack, origin ~= ADDON_NAME)
 			logging = false
 		end
 		if original then return original(message) end
@@ -274,11 +270,11 @@ function MV:ErrorsText()
 		#own, #other, sightingsTotal(own) + sightingsTotal(other))
 	lines[#lines + 1] = ""
 
-	for i = #own, 1, -1 do appendEntry(lines, own[i]) end
+	for _, entry in ipairs(own) do appendEntry(lines, entry) end
 
 	if #other > 0 then
 		lines[#lines + 1] = ("-- %d raised by another addon - listed so a bug report has them --"):format(#other)
-		for i = #other, 1, -1 do appendEntry(lines, other[i]) end
+		for _, entry in ipairs(other) do appendEntry(lines, entry) end
 	end
 
 	return table.concat(lines, "\n")
@@ -588,6 +584,22 @@ local function normalizeBody(body)
 	return (tostring(body or ""):gsub("\r\n", "\n"):gsub("\r", "\n"))
 end
 
+function MV:ComparableMacroBody(body)
+	-- WoW can add a terminal line break when it reloads a saved macro.
+	return (normalizeBody(body):gsub("\n+$", ""))
+end
+
+function MV:DeleteMacro(index)
+	local blocked = self:EditBlocked()
+	if blocked then return nil, blocked end
+	if not self:GetMacro(index) then return nil, "That macro no longer exists." end
+	if not deleteMacro(index) then return nil, "The client refused to delete that macro." end
+
+	-- Slot numbers can shift when a macro is removed.
+	self:GetLayout(true)
+	return true
+end
+
 function MV:CreateMacro(name, body, icon, perCharacter)
 	local blocked = self:EditBlocked()
 	if blocked then return nil, blocked end
@@ -846,6 +858,7 @@ MV.MAKER_CONDITIONS = {
 	{ token = "help",      label = "friendly" },
 	{ token = "exists",    label = "target exists" },
 	{ token = "combat",    label = "in combat" },
+	{ token = "nodead",    label = "Alive" },
 }
 MV.MAKER_CONDITION_SET = {}
 for _, entry in ipairs(MV.MAKER_CONDITIONS) do
@@ -880,6 +893,18 @@ MV.SEQUENCE_RESET_SECONDS_MAX = 60
 MV.SEQUENCE_RESET_ORDER = { "target", "combat", "seconds" }
 MV.SEQUENCE_RESET_KEYS = { target = true, combat = true, seconds = true }
 
+local function copyMakerStep(mv, step)
+	if type(step) ~= "table" or not MAKER_KINDS[step.kind]
+		or type(step.value) ~= "string" or trim(step.value) == "" then return nil end
+	return {
+		kind = step.kind, value = trim(step.value),
+		icon = (type(step.icon) == "number" or type(step.icon) == "string") and step.icon or nil,
+		scope = (step.scope == "char" or step.scope == "account") and step.scope or nil,
+		conditions = mv:CleanMakerConditions(step.conditions),
+		target = mv.MAKER_TARGET_SET[tostring(step.target)] and step.target or nil,
+	}
+end
+
 function MV:GetMaker()
 	if self.maker then return self.maker end
 
@@ -911,19 +936,17 @@ function MV:GetMaker()
 		if type(saved.builtName) == "string" and saved.builtName ~= "" then
 			maker.builtName = saved.builtName
 		end
+		if type(saved.builtBody) == "string" and (saved.builtScope == "account" or saved.builtScope == "char") then
+			maker.builtBody = self:ComparableMacroBody(saved.builtBody)
+			maker.builtIcon = saved.builtIcon
+			maker.builtScope = saved.builtScope
+			maker.builtRecipe = type(saved.builtRecipe) == "string" and saved.builtRecipe or nil
+			maker.builtDraftIcon = saved.builtDraftIcon
+		end
 
 		for _, step in ipairs(type(saved.steps) == "table" and saved.steps or {}) do
-			if type(step) == "table" and MAKER_KINDS[step.kind]
-				and type(step.value) == "string" and trim(step.value) ~= "" then
-				maker.steps[#maker.steps + 1] = {
-					kind  = step.kind,
-					value = trim(step.value),
-					icon  = step.icon,
-					scope = (step.scope == "char" or step.scope == "account") and step.scope or nil,
-					conditions = self:CleanMakerConditions(step.conditions),
-					target = self.MAKER_TARGET_SET[tostring(step.target)] and step.target or nil,
-				}
-			end
+			local copy = copyMakerStep(self, step)
+			if copy then maker.steps[#maker.steps + 1] = copy end
 		end
 	end
 
@@ -937,15 +960,7 @@ function MV:SaveMaker()
 
 	local steps = {}
 	for index, step in ipairs(maker.steps) do
-		local conditions
-		if type(step.conditions) == "table" and #step.conditions > 0 then
-			conditions = {}
-			for at, token in ipairs(step.conditions) do conditions[at] = token end
-		end
-		steps[index] = {
-			kind = step.kind, value = step.value, icon = step.icon, scope = step.scope,
-			conditions = conditions, target = step.target,
-		}
+		steps[index] = copyMakerStep(self, step)
 	end
 
 	MacroVaultProDB.maker = {
@@ -957,6 +972,11 @@ function MV:SaveMaker()
 		icon       = maker.icon,
 		macroIndex = maker.macroIndex,
 		builtName  = maker.builtName,
+		builtBody  = maker.builtBody,
+		builtIcon  = maker.builtIcon,
+		builtScope = maker.builtScope,
+		builtRecipe = maker.builtRecipe,
+		builtDraftIcon = maker.builtDraftIcon,
 		steps      = steps,
 	}
 end
@@ -1117,7 +1137,7 @@ function MV:MakerStepLines(step)
 		-- so it can be added to its own sequence. Composing that would copy the
 		-- previous body into the next one and double it on every build.
 		local maker = self:GetMaker()
-		if maker.macroIndex and macro.index == maker.macroIndex then
+		if macro.index == maker.macroIndex and self:MatchesMakerOutput(maker, macro) then
 			return nil, ("'%s' is the macro this sequence builds - it cannot include itself"):format(macro.name)
 		end
 
@@ -1293,10 +1313,11 @@ end
 -- The same steps as one /castsequence, which the client advances one spell per
 -- press. Only spells fit: a macro step is a list of lines, not a place in a
 -- rotation, so it is reported rather than silently dropped.
-function MV:ComposeMakerSequence(maker)
+function MV:ComposeMakerSequence(maker, selected)
 	local parts = { "#showtooltip" }
 	local problems = {}
 	local names = {}
+	local selectedEntry
 
 	for index, step in ipairs(maker.steps) do
 		if step.kind == "spell" then
@@ -1310,6 +1331,7 @@ function MV:ComposeMakerSequence(maker)
 				-- branch on a modifier instead of only cycling.
 				local clause = self:MakerConditionClause(step)
 				names[#names + 1] = (clause and (clause .. step.value) or step.value)
+				if index == selected then selectedEntry = #names end
 			end
 		else
 			problems[#problems + 1] = ("step %d: '%s' is a macro - sequence mode takes spells only"):format(
@@ -1317,39 +1339,48 @@ function MV:ComposeMakerSequence(maker)
 		end
 	end
 
+	local first, last
 	if #names > 0 then
 		local clause = self:ResetClause(maker)
-		local list = table.concat(names, ", ")
-		parts[#parts + 1] = (clause ~= "") and ("/castsequence %s %s"):format(clause, list)
-			or ("/castsequence %s"):format(list)
+		local prefix = clause ~= "" and ("/castsequence %s "):format(clause) or "/castsequence "
+		parts[#parts + 1] = prefix .. table.concat(names, ", ")
+		if selectedEntry then
+			first = #parts[1] + #prefix + 2
+			for index = 1, selectedEntry - 1 do first = first + #names[index] + 2 end
+			last = first + #names[selectedEntry] - 1
+		end
 	end
 
-	return table.concat(parts, "\n"), problems
+	return table.concat(parts, "\n"), problems, first, last
 end
 
 -- The exact macro text, and anything that could not go in.
-function MV:ComposeMaker(maker)
+function MV:ComposeMaker(maker, selected)
 	maker = maker or self:GetMaker()
 
 	if maker.mode == "sequence" then
-		return self:ComposeMakerSequence(maker)
+		return self:ComposeMakerSequence(maker, selected)
 	end
 
 	local parts = { "#showtooltip" }
 	local problems = {}
+	local length, first, last = #parts[1]
 
 	for index, step in ipairs(maker.steps) do
 		local lines, why = self:MakerStepLines(step)
 		if not lines then
 			problems[#problems + 1] = ("step %d: %s"):format(index, why or "cannot be used")
 		else
+			if index == selected and #lines > 0 then first = length + 2 end
 			for _, line in ipairs(lines) do
 				parts[#parts + 1] = line
+				length = length + #line + 1
 			end
+			if index == selected and first then last = length end
 		end
 	end
 
-	return table.concat(parts, "\n"), problems
+	return table.concat(parts, "\n"), problems, first, last
 end
 
 function MV:AddMakerStep(kind, value, icon, position, scope)
@@ -1412,6 +1443,78 @@ function MV:ClearMakerSteps()
 	local maker = self:GetMaker()
 	maker.steps = {}
 	self:SaveMaker()
+end
+
+-- Blocks are snapshots of ordered steps. Each insertion gets its own copies so
+-- changing a draft's targets or conditions cannot change the saved block.
+MV.MAKER_BLOCK_NAME_MAX = 32
+MV.MAKER_BLOCK_ICON = "Interface\\Icons\\INV_Misc_Book_11"
+
+function MV:GetMakerBlocks()
+	MacroVaultProDB = MacroVaultProDB or {}
+	if type(MacroVaultProDB.makerBlocks) ~= "table" then
+		MacroVaultProDB.makerBlocks = {}
+	end
+	return MacroVaultProDB.makerBlocks
+end
+
+function MV:SaveMakerBlock(name, first, last)
+	name = type(name) == "string" and trim(name) or ""
+	if name == "" or #name > self.MAKER_BLOCK_NAME_MAX or name:find("[%c|]") then
+		return nil, "Enter a block name up to 32 bytes, without control characters or |."
+	end
+	local steps = self:GetMaker().steps
+	if type(first) ~= "number" or type(last) ~= "number" or first < 1 or last > #steps or first > last
+		or first ~= math.floor(first) or last ~= math.floor(last) then
+		return nil, ("Choose a step range from 1 to %d."):format(#steps)
+	end
+	local blocks, key = self:GetMakerBlocks(), name:lower()
+	if blocks[key] then return nil, "A block already uses that name. Choose another name." end
+
+	local saved = {}
+	for position = first, last do
+		local step = copyMakerStep(self, steps[position])
+		if not step then return nil, ("Step %d is unavailable."):format(position) end
+		saved[#saved + 1] = step
+	end
+	blocks[key] = { name = name, steps = saved }
+	return blocks[key]
+end
+
+function MV:InsertMakerBlock(key, position)
+	local block = self:GetMakerBlocks()[key]
+	local saved = type(block) == "table" and block.steps
+	if type(saved) ~= "table" or #saved == 0 then return false, "That block is unavailable." end
+
+	local steps = self:GetMaker().steps
+	position = position or (#steps + 1)
+	if type(position) ~= "number" or position ~= math.floor(position)
+		or position < 1 or position > #steps + 1 then
+		return false, "Choose a drop position in the sequence."
+	end
+	local remaining = self.MAKER_MAX_STEPS - #steps
+	if #saved > remaining then
+		return false, ("This block needs %d slots. The sequence has %d free."):format(#saved, math.max(0, remaining))
+	end
+
+	local copies = {}
+	for index = 1, #saved do
+		local copy = copyMakerStep(self, saved[index])
+		if not copy then return false, ("Step %d in that block is invalid."):format(index) end
+		copies[index] = copy
+	end
+	for offset, step in ipairs(copies) do
+		table.insert(steps, position + offset - 1, step)
+	end
+	self:SaveMaker()
+	return true, #copies
+end
+
+function MV:RemoveMakerBlock(key)
+	local blocks = self:GetMakerBlocks()
+	if not blocks[key] then return false end
+	blocks[key] = nil
+	return true
 end
 
 -------------------------------------------------------------------------------
@@ -1766,6 +1869,11 @@ end
 -- Updating is what keeps a hotbar button working: an action button points at a
 -- macro slot, so a second macro would leave the old button running the old
 -- sequence.
+function MV:MatchesMakerOutput(maker, macro)
+	return macro and macro.name == maker.builtName and self:ComparableMacroBody(macro.body) == maker.builtBody
+		and macro.icon == maker.builtIcon and macro.scope == maker.builtScope
+end
+
 function MV:BuildMakerMacro()
 	local blocked = self:EditBlocked()
 	if blocked then return nil, blocked end
@@ -1790,13 +1898,10 @@ function MV:BuildMakerMacro()
 
 	local icon = maker.icon or (maker.steps[1] and maker.steps[1].icon) or 134400
 
-	-- The same slot is updated, and a renamed sequence renames that macro instead
-	-- of leaving the old one behind: a bar button points at the slot, and a second
-	-- macro would orphan the one the button points at. A slot holding neither the
-	-- name being built nor
-	-- the name this sequence last built belongs to someone else.
+	-- Keep bar buttons pointing at the existing output when the slot still
+	-- contains the last build and the scope has not changed.
 	local existing = maker.macroIndex and self:GetMacro(maker.macroIndex)
-	if existing and existing.name ~= name and existing.name ~= maker.builtName then
+	if not self:MatchesMakerOutput(maker, existing) or existing.scope ~= maker.scope then
 		existing = nil
 	end
 
@@ -1809,7 +1914,13 @@ function MV:BuildMakerMacro()
 	if not index then return nil, err end
 
 	maker.macroIndex = index
-	maker.builtName = name
+	local built = self:GetMacro(index)
+	maker.builtName = built and built.name or name
+	maker.builtBody = built and self:ComparableMacroBody(built.body)
+	maker.builtIcon = built and built.icon
+	maker.builtScope = built and built.scope
+	maker.builtRecipe = built and self:ExportMakerString(maker)
+	maker.builtDraftIcon = built and icon
 	self:SaveMaker()
 	return index
 end
@@ -1849,6 +1960,19 @@ function MV:CursorStep()
 	end
 
 	if kind == "spell" then
+		-- The client can report a spellbook slot and bank instead of a spell ID.
+		if type(first) == "number" and type(second) == "string" and C_SpellBook then
+			local banks = Enum and Enum.SpellBookSpellBank
+			local bank = banks and (second == "spell" and banks.Player or second == "pet" and banks.Pet)
+			if bank and type(C_SpellBook.GetSpellBookItemInfo) == "function" then
+				local got, entry = pcall(C_SpellBook.GetSpellBookItemInfo, first, bank)
+				if got and entry and type(entry.name) == "string" and entry.name ~= "" then
+					stats.spells = stats.spells + 1
+					stats.last.spellId, stats.last.spellName, stats.last.spellInfo = entry.spellID, entry.name, true
+					return "spell", entry.name, entry.iconID or 134400
+				end
+			end
+		end
 		-- Which argument carries the spell id has moved between clients, so both
 		-- are tried instead of trusting one of them.
 		for _, candidate in ipairs({ first, second }) do
@@ -1883,7 +2007,7 @@ function MV:CursorStep()
 		end
 		stats.macros = stats.macros + 1
 		stats.last.macroIndex, stats.last.macroName = first, macro.name
-		return "macro", macro.name, macro.icon
+		return "macro", macro.name, macro.icon, nil, macro.scope
 	end
 
 	stats.misses = stats.misses + 1
@@ -1955,10 +2079,19 @@ function MV:CreateMinimapButton()
 	button.icon:SetPoint("TOPLEFT", 3, -3)
 	button.icon:SetPoint("BOTTOMRIGHT", -3, 3)
 	button.icon:SetTexture(MINIMAP_ICON)
+	button.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
+	button.skillRing = button:CreateTexture(nil, "OVERLAY")
+	button.skillRing:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+	button.skillRing:SetPoint("CENTER")
+	button.skillRing:SetSize(43, 43)
+	button.skillRing:SetVertexColor(0.72, 0.55, 1, 1)
 
 	local highlight = button:CreateTexture(nil, "HIGHLIGHT")
-	highlight:SetAllPoints(button)
-	highlight:SetColorTexture(1, 1, 1, 0.12)
+	highlight:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+	highlight:SetPoint("CENTER")
+	highlight:SetSize(41, 41)
+	highlight:SetBlendMode("ADD")
 
 	button.angle = (MacroVaultProDB and type(MacroVaultProDB.minimapAngle) == "number")
 		and MacroVaultProDB.minimapAngle or MINIMAP_ANGLE
@@ -2343,8 +2476,10 @@ end
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:RegisterEvent("PLAYER_LOGIN")
+loader:RegisterEvent("PLAYER_ENTERING_WORLD")
 loader:RegisterEvent("UPDATE_MACROS")
-loader:SetScript("OnEvent", function(_, event, arg1)
+loader:RegisterEvent("SPELLS_CHANGED")
+loader:SetScript("OnEvent", function(frame, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 ~= ADDON_NAME then return end
 		MacroVaultProDB = MacroVaultProDB or {}
@@ -2361,9 +2496,19 @@ loader:SetScript("OnEvent", function(_, event, arg1)
 		-- The minimap may only be built by login on some clients, so both events
 		-- ask for the button; it creates itself once and ignores the second call.
 		MV:CreateMinimapButton()
-	elseif event == "UPDATE_MACROS" then
+	elseif event == "PLAYER_ENTERING_WORLD" then
+		frame:UnregisterEvent("PLAYER_ENTERING_WORLD")
+		-- Let the client finish restoring its windows after a loading screen.
+		if C_Timer and C_Timer.After then
+			C_Timer.After(0, function()
+				if MV.UI then MV.UI:ShowWelcome() end
+			end)
+		elseif MV.UI then
+			MV.UI:ShowWelcome()
+		end
+	elseif event == "UPDATE_MACROS" or event == "SPELLS_CHANGED" then
 		local ui = MV.UI
-		if ui and ui.frame and ui.frame:IsShown() then
+		if ui and ui.frame and ui.frame:IsShown() and (event == "UPDATE_MACROS" or ui.activeTab == "library") then
 			ui:Refresh()
 		end
 	end
@@ -2375,6 +2520,8 @@ SlashCmdList["MACROVAULTPRO"] = function(msg)
 	msg = trim(msg):lower()
 	if msg == "" then
 		MV:Toggle()
+	elseif msg == "welcome" then
+		MV.UI:ShowWelcome(true)
 	elseif msg == "macros" or msg == "maker" or msg == "tools" or msg == "library" or msg == "editor" or msg == "sheet" then
 		MV:Open(msg)
 	elseif msg == "selftest" or msg == "test" then
@@ -2400,6 +2547,6 @@ SlashCmdList["MACROVAULTPRO"] = function(msg)
 			MV:Print("Window position reset.")
 		end
 	else
-		MV:Print("Usage: /mvpro  |  /mvpro macros  |  /mvpro maker  |  /mvpro tools  |  /mvpro library  |  /mvpro editor  |  /mvpro sheet  |  /mvpro undo  |  /mvpro minimap  |  /mvpro selftest  |  /mvpro diag  |  /mvpro errors  |  /mvpro reset")
+		MV:Print("Usage: /mvpro  |  /mvpro welcome  |  /mvpro macros  |  /mvpro maker  |  /mvpro tools  |  /mvpro library  |  /mvpro editor  |  /mvpro sheet  |  /mvpro undo  |  /mvpro minimap  |  /mvpro selftest  |  /mvpro diag  |  /mvpro errors  |  /mvpro reset")
 	end
 end

@@ -2,11 +2,12 @@
 ## Title: MacroVaultPro
 ## Notes: Browse every macro you own, inject them onto your bars, and run the client's own tools like /fstack.
 ## Author: Bear Pixel Media
-## Version: 1.0.3.27
+## Version: 1.0.3.89
 ## SavedVariables: MacroVaultProDB
 ## IconTexture: Interface\AddOns\MacroVaultPro\Media\icon.tga
 
 Core.lua
 Library.lua
+ClassPresets.lua
 Skin.lua
 UI.lua
