@@ -6,11 +6,20 @@ local UI = { searchHosts = {} }
 MV.UI = UI
 
 local WIDTH, HEIGHT = 1280, 790
+local MAST_HEIGHT, RAIL_HEIGHT = 55, 38
+local BAND_HEIGHT = MAST_HEIGHT + RAIL_HEIGHT
+local CONTENT_TOP = BAND_HEIGHT + 63
+local WELCOME_HEIGHT = 640
 
 local Skin = MV.Skin
 local C = Skin.colors
 local FONT = Skin.font
 local ACCENT, TEXT, MUTED, MINT = C.accent, C.text, C.textDim, C.success
+local ACTIVE_BAR = { ACCENT[1] * 0.3 + 0.7, ACCENT[2] * 0.3 + 0.7, ACCENT[3] * 0.3 + 0.7, 1 }
+local TAB_SELECTION = { C.sky[1], C.sky[2], C.sky[3], 0.72 }
+local INSPECTOR_FILL = { 0.028, 0.038, 0.085, 1 }
+local TREE_SELECTION = { ACCENT[1], ACCENT[2], ACCENT[3], 0.14 }
+local glyph = Skin.Glyph
 local CORAL = { 1, 0.52, 0.45 }
 local FEEDBACK = {
 	select = { color = ACCENT, sound = "IG_QUEST_LIST_SELECT", soundID = 875, priority = 1 },
@@ -34,6 +43,15 @@ local TAB_NAMES = {
 	macros = "My macros", maker = "Maker", tools = "Tools",
 	library = "Library", editor = "Editor", sheet = "Sheet",
 	skills = "Macro Skills",
+}
+local TAB_DESCRIPTIONS = {
+	macros = "Open, edit, or pick up a saved macro.",
+	maker = "Build a sequence, set targeting, and preview the macro.",
+	library = "Browse class presets and see what each macro does.",
+	editor = "Write macro commands or stage pieces from Syntax.",
+	sheet = "Arrange your saved macros in a grid.",
+	tools = "Open WoW's macro and debugging tools.",
+	skills = "Learn commands, conditions, and Lua through class examples.",
 }
 local SEARCH_LABELS = {
 	macros = "Search your macros", maker = "Search macros to add",
@@ -81,10 +99,10 @@ local TAB_STEPS = {
 }
 
 local ROW_HEIGHT = 52
-local MAKER_ROW_HEIGHT = 76
+local MAKER_ROW_HEIGHT = 74
 local MAKER_TREE_START = 54
-local MAKER_NODE_HEIGHT = 56
-local MAKER_GAP_SIZE = 20
+local MAKER_NODE_HEIGHT = 54
+local MAKER_GAP_SIZE = 19
 
 local function editorDraftKey(ui)
 	return string.format("%q%q%q%q", ui.editorName:GetText() or "", ui.editorIcon:GetText() or "",
@@ -209,6 +227,18 @@ local function Divider(parent, top, x)
 	return line
 end
 
+local function Subsection(parent, title, x, y)
+	local label = Text(parent, 12, MUTED)
+	label:SetPoint("TOPLEFT", x, y)
+	label:SetText(title)
+	local line = parent:CreateTexture(nil, "BORDER")
+	line:SetPoint("LEFT", label, "RIGHT", 8, 0)
+	line:SetPoint("RIGHT", parent, "TOPRIGHT", -x, y - 7)
+	line:SetHeight(1)
+	line:SetColorTexture(unpack(C.divider))
+	return label
+end
+
 local function ActionFooter(panel)
 	local footer = CreateFrame("Frame", nil, panel)
 	footer:SetHeight(46)
@@ -326,10 +356,10 @@ local function SkillAction(parent, label, width, onClick)
 	button.actionIcon, button.actionRing, button.actionTile = tile.icon, tile.iconRing, tile
 	button.normalFill = button.roundedSurface or tile.roundedSurface
 	local hover = button:CreateTexture(nil, "HIGHLIGHT")
-	hover:SetAllPoints(tile)
+	hover:SetAllPoints(button)
 	hover:SetColorTexture(unpack(C.hover))
 	local pushed = button:CreateTexture(nil, "OVERLAY")
-	pushed:SetAllPoints(tile)
+	pushed:SetAllPoints(button)
 	pushed:SetColorTexture(unpack(C.selected))
 	button:SetPushedTexture(pushed)
 	button.label = Text(button, 12, TEXT)
@@ -362,9 +392,14 @@ local function SkillAction(parent, label, width, onClick)
 		self:FitSkillLabel()
 	end
 	function button:SetActionIcon(file)
-		if Skin and Skin.SetIcon then Skin.SetIcon(self.actionIcon, file)
-		else self.actionIcon:SetTexture(file) end
+		Skin.SetIcon(self.actionIcon, file)
+		self.usesGlyph = Skin.IsGlyph(file)
+		showIf(self.actionRing, not self.usesGlyph)
+		tile.roundedSurface:SetColorTexture(unpack(self.usesGlyph and C.transparent or C.control))
+		tile.roundedSurface:SetBorderColor(unpack(self.usesGlyph and C.transparent or C.border))
+		if self.usesGlyph then Skin.TintGlyph(self.actionIcon, self.isPrimary and C.onAccent or self.glyphColor) end
 	end
+	button:SetActionIcon(actionIconFor(label))
 	button:SetScript("OnSizeChanged", resize)
 	button:SetScript("OnClick", onClick)
 	resize(button, width, 24)
@@ -384,8 +419,8 @@ function UI:MakeButton(parent, label, width, onClick)
 	button.SetActive = function(self, active)
 		local fill = self.normalFill
 		if self.pageTab then
-			self.label:SetTextColor(unpack(active and C.accent or C.textDim))
-			fill:SetColorTexture(unpack(active and C.selected or C.transparent))
+			self.label:SetTextColor(unpack(active and C.text or C.textDim))
+			fill:SetColorTexture(unpack(active and TAB_SELECTION or C.transparent))
 			fill:SetBorderColor(0, 0, 0, 0)
 			showIf(self.tabLine, active)
 		else
@@ -394,6 +429,8 @@ function UI:MakeButton(parent, label, width, onClick)
 			fill:SetBorderColor(unpack(active and C.accentLine or C.border))
 		end
 		self.actionRing:SetVertexColor(unpack(active and C.accent or C.icon))
+		self.glyphColor = active and ACTIVE_BAR or C.icon
+		if self.usesGlyph then Skin.TintGlyph(self.actionIcon, self.isPrimary and C.onAccent or self.glyphColor) end
 	end
 
 	button:SetActive(false)
@@ -407,6 +444,7 @@ local function Primary(button)
 	button.label:SetTextColor(unpack(C.onAccent))
 	button:FitSkillLabel()
 	button.actionRing:SetVertexColor(unpack(C.onAccent))
+	if button.usesGlyph then Skin.TintGlyph(button.actionIcon, C.onAccent) end
 end
 
 function UI:MakeEditBox(parent, width, height)
@@ -430,7 +468,13 @@ function UI:MakeEditBox(parent, width, height)
 end
 
 -- Read-only scrolling text block. Returns scrollFrame, fontString, setText.
-local function CreateBodyView(parent)
+local function ColorMacroCommands(body)
+	local escaped = (body or ""):gsub("|", "||")
+	escaped = escaped:gsub("^([/#][%a]+)", "|cff45f2c7%1|r")
+	return (escaped:gsub("(\n)([/#][%a]+)", "%1|cff45f2c7%2|r"))
+end
+
+local function CreateBodyView(parent, fontSize)
 	local scroll = CreateFrame("ScrollFrame", nil, parent)
 	scroll:SetPoint("TOPLEFT", 8, -8)
 	scroll:SetPoint("BOTTOMRIGHT", -8, 8)
@@ -441,7 +485,7 @@ local function CreateBodyView(parent)
 	scroll:SetScrollChild(child)
 
 	local text = child:CreateFontString(nil, "ARTWORK")
-	Skin.Font(text, 14)
+	Skin.Font(text, fontSize or 14)
 	text:SetJustifyH("LEFT")
 	text:SetJustifyV("TOP")
 	text:SetPoint("TOPLEFT", 0, 0)
@@ -683,7 +727,7 @@ function UI:Build()
 	end
 
 	-- The shell and tab rail share Aurora across all eight views.
-	local frame = Skin.Window("MacroVaultProFrame", WIDTH, HEIGHT, "MacroVaultPro")
+	local frame = Skin.Window("MacroVaultProFrame", WIDTH, HEIGHT, "MacroVaultPro", BAND_HEIGHT)
 	self.frame = frame
 	frame:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
@@ -704,21 +748,26 @@ function UI:Build()
 
 	self.tabs = {}
 	local tabs = {
-		{ id = "welcome", icon = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\icon.tga", tip = "Welcome" },
-		{ id = "macros",  icon = "Interface\\Icons\\INV_Misc_Note_01",  tip = "My macros" },
-		{ id = "maker",   icon = "Interface\\Icons\\Trade_Engineering", tip = "Maker" },
-		{ id = "library", icon = "Interface\\Icons\\INV_Misc_Book_09",  tip = "Library" },
-		{ id = "editor",  icon = "Interface\\Icons\\INV_Misc_Note_02",  tip = "Editor" },
-		{ id = "sheet",   icon = "Interface\\Icons\\INV_Misc_Key_01",   tip = "Sheet" },
-		{ id = "tools",   icon = "Interface\\Icons\\INV_Misc_Gear_01",  tip = "Tools" },
-		{ id = "skills",  icon = "Interface\\Icons\\INV_Misc_Book_09",  tip = "Skills" },
+		{ id = "welcome", icon = "house", tip = "Welcome" },
+		{ id = "macros",  icon = "layers", tip = "My macros" },
+		{ id = "maker",   icon = "icon-skill", tip = "Maker" },
+		{ id = "library", icon = "guides", tip = "Library" },
+		{ id = "editor",  icon = "icon-note", tip = "Editor" },
+		{ id = "sheet",   icon = "window", tip = "Sheet" },
+		{ id = "tools",   icon = "gear", tip = "Tools" },
+		{ id = "skills",  icon = "link", tip = "Skills" },
 	}
 	local rail = CreateFrame("Frame", nil, frame)
-	rail:SetPoint("TOPLEFT", 1, -49)
-	rail:SetPoint("TOPRIGHT", -1, -49)
-	rail:SetHeight(40)
-	Paint(rail, unpack(C.footer))
-	Divider(rail, false)
+	rail:SetPoint("TOPLEFT", 1, -MAST_HEIGHT)
+	rail:SetPoint("TOPRIGHT", -1, -MAST_HEIGHT)
+	rail:SetHeight(RAIL_HEIGHT)
+	Paint(rail, C.sidebar[1], C.sidebar[2], C.sidebar[3], 0.65)
+	Skin.BandRule(Divider(rail, false))
+	local heading = CreateFrame("Frame", nil, frame)
+	heading:SetPoint("TOPLEFT", 1, -BAND_HEIGHT)
+	heading:SetPoint("TOPRIGHT", -1, -BAND_HEIGHT)
+	heading:SetHeight(CONTENT_TOP - BAND_HEIGHT - 3)
+	Paint(heading, 0.045, 0.059, 0.122, 1)
 	local previous
 	local tabWidth = (WIDTH - 24) / #tabs
 	for _, tab in ipairs(tabs) do
@@ -726,7 +775,8 @@ function UI:Build()
 		local button = self:MakeButton(rail, tab.tip, tabWidth,
 			function() self:SwitchTab(id) end)
 		button.pageTab = true
-		button:SetHeight(39)
+		button:SetHeight(RAIL_HEIGHT - 1)
+		Skin.Font(button.label, 13, "", true)
 		button.actionTile:SetSize(20, 20)
 		button.actionIcon:SetSize(17, 17)
 		button.actionTile.roundedSurface:SetColorTexture(0, 0, 0, 0)
@@ -736,12 +786,13 @@ function UI:Build()
 		button.label:SetPoint("CENTER", 12, 0)
 		button.actionTile:ClearAllPoints()
 		button.actionTile:SetPoint("RIGHT", button.label, "LEFT", -2, 0)
-		button.tabLine = Divider(button, false, 13)
+		button.tabLine = Divider(button, false)
+		button.tabLine:SetDrawLayer("OVERLAY", 1)
 		button.tabLine:SetHeight(2)
-		button.tabLine:SetColorTexture(unpack(C.accent))
+		button.tabLine:SetColorTexture(unpack(ACTIVE_BAR))
 		button:SetActive(false)
-		button.fixedActionIcon = tab.icon
-		button:SetActionIcon(tab.icon)
+		button.fixedActionIcon = glyph(tab.icon)
+		button:SetActionIcon(button.fixedActionIcon)
 		if previous then button:SetPoint("LEFT", previous, "RIGHT", 0, 0)
 		else button:SetPoint("TOPLEFT", 11, 0) end
 		self.tabs[tab.id] = button
@@ -749,7 +800,7 @@ function UI:Build()
 	end
 
 	local search = self:MakeEditBox(frame, 220, 24)
-	search:SetPoint("TOPRIGHT", -122, -91)
+	search:SetPoint("RIGHT", heading, "RIGHT", -132, 0)
 	search:SetTextInsets(9, 30, 0, 0)
 	local clearSearch = self:MakeButton(search, "x", 22, function()
 		search:SetText("")
@@ -779,21 +830,24 @@ function UI:Build()
 	self.search = search
 	self.searchHosts = {}
 
-	local pageTitle = Text(frame, 19, TEXT)
-	pageTitle:SetPoint("LEFT", frame, "TOPLEFT", 16, -103)
-	self.pageTitle = pageTitle
+	local pageTitle = Text(heading, 26, TEXT)
+	pageTitle:SetPoint("TOPLEFT", 20, -9)
+	local pageDescription = Text(heading, 13, MUTED)
+	pageDescription:SetPoint("TOPLEFT", pageTitle, "BOTTOMLEFT", 0, -4)
+	Divider(heading, false)
+	self.pageHeading, self.pageTitle, self.pageDescription = heading, pageTitle, pageDescription
 	local guideToggle = self:MakeButton(frame, "Hide guide", 108, function()
 		MacroVaultProDB = MacroVaultProDB or {}
 		MacroVaultProDB.hideGuide = self.guide:IsShown()
 		self:UpdateGuide()
 	end)
-	guideToggle:SetPoint("TOPRIGHT", -10, -91)
+	guideToggle:SetPoint("RIGHT", heading, "RIGHT", -12, 0)
 	self.guideToggle = guideToggle
 
 	local guide = CreateFrame("Frame", nil, frame)
-	guide:SetPoint("TOPLEFT", 12, -117)
-	guide:SetPoint("TOPRIGHT", -12, -117)
-	guide:SetHeight(58)
+	guide:SetPoint("TOPLEFT", 12, -CONTENT_TOP)
+	guide:SetPoint("TOPRIGHT", -12, -CONTENT_TOP)
+	guide:SetHeight(52)
 	StylePane(guide)
 	self.guide = guide
 	self.guideSteps = {}
@@ -835,25 +889,32 @@ function UI:Build()
 	self:BuildSheetPanel(self.panels.sheet)
 	self:BuildMacroSkills(self.panels.skills)
 
-	local status = Text(frame, 13, MUTED)
-	status:SetPoint("BOTTOMLEFT", 24, 9)
+	local foot = CreateFrame("Frame", nil, frame)
+	foot:SetPoint("BOTTOMLEFT", 1, 1)
+	foot:SetPoint("BOTTOMRIGHT", -1, 1)
+	foot:SetHeight(26)
+	Paint(foot, unpack(C.footer))
+	Divider(foot, true)
+
+	local status = Text(foot, 13, MUTED)
+	status:SetPoint("BOTTOMLEFT", 23, 6)
 	status:SetWidth(WIDTH - 183)
 	status:SetMaxLines(2)
 	self.status = status
-	local statusMark = frame:CreateTexture(nil, "ARTWORK")
+	local statusMark = foot:CreateTexture(nil, "ARTWORK")
 	statusMark:SetSize(3, 14)
 	statusMark:SetPoint("LEFT", status, "LEFT", -9, 0)
 	statusMark:Hide()
 	self.statusMark = statusMark
-	local statusGlow = frame:CreateTexture(nil, "ARTWORK", nil, -1)
-	statusGlow:SetPoint("BOTTOMLEFT", 12, 5)
+	local statusGlow = foot:CreateTexture(nil, "ARTWORK", nil, -1)
+	statusGlow:SetPoint("BOTTOMLEFT", 11, 3)
 	statusGlow:SetSize(WIDTH - 162, 33)
 	statusGlow:Hide()
 	self.statusGlow = statusGlow
 	self:BuildPickupHint()
 
-	local footer = Text(frame, 10, MUTED, "RIGHT")
-	footer:SetPoint("BOTTOMRIGHT", -14, 13)
+	local footer = Text(foot, 10, MUTED, "RIGHT")
+	footer:SetPoint("BOTTOMRIGHT", -13, 7)
 	footer:SetText("v" .. MV.VERSION .. "  |  /mvpro")
 
 	local skipWelcome = MacroVaultProDB and MacroVaultProDB.welcomeHidden
@@ -868,7 +929,9 @@ function UI:UpdateGuide()
 	self.guideToggle:SetLabel(hidden and "Show guide" or "Hide guide")
 	for id, panel in pairs(self.panels) do
 		panel:ClearAllPoints()
-		panel:SetPoint("TOPLEFT", 12, (hidden or id == "welcome") and -117 or -185)
+		local top = id == "welcome" and BAND_HEIGHT + 13 or CONTENT_TOP
+		if not hidden and id ~= "welcome" then top = top + 60 end
+		panel:SetPoint("TOPLEFT", 12, -top)
 		local hasFooter = id == "maker" or id == "editor" or id == "library" or id == "tools" or id == "sheet"
 		panel:SetPoint("BOTTOMRIGHT", -12, hasFooter and 76 or 48)
 	end
@@ -878,7 +941,7 @@ function UI:FitWindow()
 	if not (UIParent.GetWidth and UIParent.GetHeight) then return end
 	local width, height = UIParent:GetWidth(), UIParent:GetHeight()
 	if width and width > 20 and height and height > 20 then
-		self.frame:SetScale(math.min(1, (width - 20) / WIDTH, (height - 20) / HEIGHT))
+		self.frame:SetScale(math.min(1, (width - 20) / WIDTH, (height - 20) / self.frame:GetHeight()))
 	end
 end
 
@@ -902,7 +965,6 @@ end
 
 function UI:Show(tab)
 	self:Build()
-	self:FitWindow()
 	if not self.frame:IsShown() then
 		self.frame:Show()
 	end
@@ -919,22 +981,28 @@ function UI:BuildWelcomePanel(panel)
 	local hero = CreateFrame("Frame", nil, panel)
 	hero:SetPoint("TOPLEFT", 12, -12)
 	hero:SetPoint("BOTTOMLEFT", 12, 12)
-	hero:SetWidth(358)
+	hero:SetWidth(377)
 	Card(hero, "sky")
 
 	local artwork = hero:CreateTexture(nil, "ARTWORK")
 	artwork:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\welcome-logo.tga")
-	artwork:SetSize(282, 282)
+	artwork:SetSize(316, 316)
 	artwork:SetPoint("CENTER", 0, 16)
 
 
-	local checkbox = CreateFrame("CheckButton", nil, hero, "UICheckButtonTemplate")
-	checkbox:SetPoint("BOTTOMLEFT", 18, 20)
-	checkbox:SetSize(28, 28)
+	local checkbox = CreateFrame("CheckButton", nil, hero)
+	checkbox:SetPoint("BOTTOM", hero, "BOTTOM", -103, 28)
+	checkbox:SetSize(18, 18)
+	Card(checkbox, "scrim")
+	local check = checkbox:CreateTexture(nil, "ARTWORK")
+	Skin.SetIcon(check, glyph("check"))
+	Skin.TintGlyph(check, C.accent)
+	check:SetAllPoints()
+	checkbox:SetCheckedTexture(check)
 	local labelButton = CreateFrame("Button", nil, hero)
 	labelButton:SetPoint("LEFT", checkbox, "RIGHT", 0, 0)
 	labelButton:SetHeight(28)
-	local checkLabel = Text(labelButton, 16, TEXT)
+	local checkLabel = Text(labelButton, 14, TEXT)
 	checkLabel:SetPoint("LEFT", 5, 0)
 	checkLabel:SetText("Skip Welcome on startup")
 	labelButton:SetWidth(checkLabel:GetStringWidth() + 10)
@@ -953,17 +1021,11 @@ function UI:BuildWelcomePanel(panel)
 	local dismiss = self:MakeButton(frame, "X", 28, function() frame:Hide() end)
 	dismiss:SetPoint("TOPRIGHT", -16, -14)
 	dismiss:SetHeight(28)
-	dismiss.actionIcon:SetAlpha(0)
-	dismiss.actionRing:SetAlpha(0)
-	local closeGlyph = Text(dismiss.actionIcon:GetParent(), 19, TEXT, "CENTER")
-	closeGlyph:SetDrawLayer("OVERLAY", 7)
-	closeGlyph:SetPoint("CENTER")
-	closeGlyph:SetText("X")
 	AttachTooltip(dismiss, "Close", {})
 	frame.close, frame.welcomeClose = dismiss, dismiss
 
 	local walkthrough = CreateFrame("Frame", nil, panel)
-	walkthrough:SetPoint("TOPLEFT", hero, "TOPRIGHT", 14, -2)
+	walkthrough:SetPoint("TOPLEFT", hero, "TOPRIGHT", 20, -4)
 	walkthrough:SetPoint("BOTTOMRIGHT", -12, 12)
 	local title = Text(walkthrough, 26, TEXT)
 	title:SetPoint("TOPLEFT", 4, -6)
@@ -974,17 +1036,20 @@ function UI:BuildWelcomePanel(panel)
 
 	local function link(tab, label, description)
 		local button = CreateFrame("Button", nil, walkthrough)
-		button:SetHeight(83)
+		button:SetHeight(69)
 		button:SetHitRectInsets(0, 0, 0, 0)
 		Card(button, "control")
-		local icon = SkillNode(button, 53, self.tabs[tab].fixedActionIcon, "Frame")
-		icon:SetPoint("LEFT", 11, 0)
+		local icon = button:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(26, 26)
+		icon:SetPoint("LEFT", 19, 0)
+		Skin.SetIcon(icon, self.tabs[tab].fixedActionIcon)
+		Skin.TintGlyph(icon, C.accent)
 		local highlight = button:CreateTexture(nil, "HIGHLIGHT")
 		highlight:SetAllPoints(button)
 		highlight:SetColorTexture(unpack(C.hover))
-		local heading = Text(button, 22, TEXT)
-		heading:SetPoint("TOPLEFT", 78, -12)
-		local detail = Text(button, 16, MUTED)
+		local heading = Text(button, 19, TEXT)
+		heading:SetPoint("TOPLEFT", 64, -12)
+		local detail = Text(button, 14, MUTED)
 		detail:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -4)
 		detail:SetPoint("RIGHT", button, "RIGHT", -14, 0)
 		heading:SetText(label)
@@ -1000,28 +1065,28 @@ function UI:BuildWelcomePanel(panel)
 	}
 	for index, step in ipairs(steps) do
 		local button = link(step[1], step[2], step[3])
-		local top = -65 - (index - 1) * 88
+		local top = -69 - (index - 1) * 79
 		button:SetPoint("TOPLEFT", 3, top)
 		button:SetPoint("TOPRIGHT", -3, top)
 	end
 
 	local shortcutRule = Divider(walkthrough, true, 3)
 	shortcutRule:ClearAllPoints()
-	shortcutRule:SetPoint("TOPLEFT", 3, -333)
-	shortcutRule:SetPoint("TOPRIGHT", -3, -333)
+	shortcutRule:SetPoint("TOPLEFT", 3, -305)
+	shortcutRule:SetPoint("TOPRIGHT", -3, -305)
 	local shortcuts = {
 		{ "editor", "Editor", "Write or edit macro text." },
-		{ "skills", "Macro Skills", "Learn syntax with class examples." },
 		{ "sheet", "Sheet", "Arrange your macros in a grid." },
 		{ "tools", "Tools", "Open WoW's macro and debugging tools." },
+		{ "skills", "Skills", "Learn syntax with class examples." },
 	}
-	local shortcutWidth = 146
+	local shortcutWidth = 98
 	for index, shortcut in ipairs(shortcuts) do
 		local id = shortcut[1]
 		local button = self:MakeButton(walkthrough, shortcut[2], shortcutWidth, function() self:SwitchTab(id) end)
 		button:SetActionIcon(self.tabs[id].fixedActionIcon)
 		button:SetHeight(32)
-		button:SetPoint("TOPLEFT", 3 + (index - 1) * (shortcutWidth + 10), -350)
+		button:SetPoint("TOPLEFT", 3 + (index - 1) * (shortcutWidth + 8), -319)
 		AttachTooltip(button, shortcut[2], { shortcut[3] })
 	end
 end
@@ -1311,7 +1376,8 @@ end
 function UI:SwitchTab(id)
 	if not self.frame or not self.panels[id] then return end
 
-	if self.activeTab ~= id then
+	local entered = self.activeTab ~= id
+	if entered then
 		if self.activeTab then
 			self:SetStatus("")
 			self:Feedback("select")
@@ -1323,11 +1389,12 @@ function UI:SwitchTab(id)
 		self.makerReviewStep = nil
 	end
 	self.activeTab = id
-	if self.pageTitle then
-		self.pageTitle:SetText(TAB_NAMES[id])
-		showIf(self.pageTitle, id ~= "welcome")
-	end
 	local welcome = id == "welcome"
+	self.frame:SetHeight(welcome and WELCOME_HEIGHT or HEIGHT)
+	self:FitWindow()
+	self.pageTitle:SetText(TAB_NAMES[id])
+	self.pageDescription:SetText(TAB_DESCRIPTIONS[id] or "")
+	showIf(self.pageHeading, not welcome)
 	if welcome then
 		self.welcomeCheckbox:SetChecked(MacroVaultProDB and MacroVaultProDB.welcomeHidden == true)
 	end
@@ -1341,12 +1408,12 @@ function UI:SwitchTab(id)
 		showIf(panel, key == id)
 	end
 
-	-- The condition card belongs to one step in the Maker, so it does not follow
-	-- you to another page.
-	if self.makerCondPopup then self.makerCondPopup:Hide() end
-	if self.makerShare then self.makerShare:Hide() end
-	if self.makerBlockDialog then self.makerBlockDialog:Hide() end
-	self.makerCondStep = nil
+	if entered then
+		if self.makerCondPopup then self.makerCondPopup:Hide() end
+		if self.makerShare then self.makerShare:Hide() end
+		if self.makerBlockDialog then self.makerBlockDialog:Hide() end
+		self.makerCondStep = nil
+	end
 
 	for key, tab in pairs(self.tabs) do
 		tab:SetActive(key == id)
@@ -1360,10 +1427,10 @@ function UI:SwitchTab(id)
 		self.search:SetParent(host or self.frame)
 		self.search:ClearAllPoints()
 		if host then
-			self.search:SetPoint("TOPLEFT", host, "TOPLEFT", 12, -49)
+			self.search:SetPoint("TOPLEFT", host, "TOPLEFT", 12, id == "maker" and -81 or -49)
 			self.search:SetWidth(host:GetWidth() - 24)
 		else
-			self.search:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -122, -91)
+			self.search:SetPoint("RIGHT", self.pageHeading, "RIGHT", -132, 0)
 		end
 		self.search:SetText(self.tabSearch[id] or "")
 		self.searchPlaceholder:SetText(label or "")
@@ -1375,6 +1442,15 @@ function UI:SwitchTab(id)
 	if MacroVaultProDB and not welcome then MacroVaultProDB.tab = id end
 
 	self:Refresh()
+	if id == "maker" and entered and not self.makerBroken then
+		local steps = MV:GetMaker().steps
+		for index = #steps, 1, -1 do
+			if steps[index].kind == "spell" then
+				self:OpenMakerConditions(index, self.makerRows[index].node)
+				break
+			end
+		end
+	end
 end
 
 function UI:SearchTerm()
@@ -1410,10 +1486,11 @@ function UI:BuildMacrosPanel(panel)
 	local listPane = CreateFrame("Frame", nil, panel)
 	listPane:SetPoint("TOPLEFT")
 	listPane:SetPoint("BOTTOMLEFT")
-	listPane:SetWidth(321)
+	listPane:SetWidth(308)
 	StylePane(listPane, "sidebar")
 
 	Section(listPane, "Saved macros")
+	Divider(listPane, false, 12)
 	local counts = Text(listPane, 12, MUTED, "LEFT")
 	counts:SetPoint("BOTTOMLEFT", 12, 9)
 	counts:SetWordWrap(false)
@@ -1463,7 +1540,8 @@ function UI:BuildMacroDetail(detail)
 
 	local bodyBox = CreateFrame("Frame", nil, content)
 	bodyBox:SetPoint("TOPLEFT", 16, -185)
-	bodyBox:SetPoint("BOTTOMRIGHT", -16, 60)
+	bodyBox:SetPoint("TOPRIGHT", -16, -185)
+	bodyBox:SetHeight(132)
 	Card(bodyBox, "scrim")
 	SetBorderColor(bodyBox, unpack(C.border))
 	local codeHeading = Text(content, 21, TEXT)
@@ -1624,7 +1702,7 @@ function UI:ShowMacroDetail(macro)
 		#macro.body
 	))
 	self.macroBodyLabel:SetText(("%d / %d"):format(#macro.body, MV.MAX_BODY))
-	self.macroBodySet(macro.body)
+	self.macroBodySet(ColorMacroCommands(macro.body))
 end
 
 function UI:CancelMacroDelete()
@@ -1723,6 +1801,15 @@ end
 -- Tools tab
 -------------------------------------------------------------------------------
 
+local TOOL_TILES = {
+	["Frame stack"] = { 1, "layers" }, ["Build info"] = { 2, "info" },
+	["Event trace"] = { 3, "record" }, ["API browser"] = { 4, "guides" },
+	["Macro window"] = { 5, "window" }, ["Reload UI"] = { 6, "reload" },
+	["Script errors on"] = { 7, "bug" }, ["Script errors off"] = { 8, "cross" },
+	["Taint log"] = { 9, "flag" }, ["Mouseover frame"] = { 10, "qol-target" },
+	["Dump mouseover frame"] = { 11, "search" }, ["Frame stack + hidden"] = { 12, "eye" },
+}
+
 function UI:BuildToolsPanel(panel)
 	local footer = ActionFooter(panel)
 	Section(panel, "Client tools")
@@ -1742,17 +1829,24 @@ function UI:BuildToolsPanel(panel)
 
 	local ui = self
 	for index, tool in ipairs(MV.TOOLS) do
-		local column = (index - 1) % 3
-		local row = math.floor((index - 1) / 3)
+		local tile = TOOL_TILES[tool.label]
+		local position = tile and tile[1] or index
+		local column = (position - 1) % 3
+		local row = math.floor((position - 1) / 3)
 
 		local entry = CreateFrame("Button", nil, grid)
 		local tileWidth = (WIDTH - 64) / 3
 		entry:SetSize(tileWidth, 65)
 		entry:SetPoint("TOPLEFT", 10 + column * (tileWidth + 10), -row * 74)
-		Card(entry, "panel")
-		SetBorderColor(entry, unpack(C.border))
-		local icon = SkillNode(entry, 50, tool.icon, "Frame")
-		icon:SetPoint("LEFT", 8, 0)
+		Card(entry, "control")
+		local hover = entry:CreateTexture(nil, "HIGHLIGHT")
+		hover:SetAllPoints()
+		hover:SetColorTexture(unpack(C.hover))
+		local icon = entry:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(26, 26)
+		icon:SetPoint("LEFT", 17, 0)
+		Skin.SetIcon(icon, tile and glyph(tile[2]) or tool.icon)
+		Skin.TintGlyph(icon, C.accent)
 
 		local divider = entry:CreateTexture(nil, "BORDER")
 		divider:SetSize(1, 36)
@@ -1785,13 +1879,14 @@ function UI:BuildToolsPanel(panel)
 		AttachTooltip(entry, tool.label, { tool.desc or "", tool.cmd or "" }, column == 2 and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
 	end
 	local errors = self:MakeButton(footer, "Error log", 122, function() MV:ShowErrors() end)
-	errors:SetPoint("LEFT", 8, 0)
+	errors:SetPoint("LEFT", 490, 0)
 	errors:SetHeight(36)
 	local diag = self:MakeButton(footer, "Diagnostics", 130, function()
 		MV:Diag()
 		ui:SetStatus("Diagnostics printed to chat.", false, "success")
 	end)
 	diag:SetPoint("LEFT", errors, "RIGHT", 8, 0)
+	diag:SetHeight(36)
 	local settings = {
 		{ "Sound", "feedbackSound", "Hear a short preview when you turn on action sounds." },
 		{ "Rumble", "feedbackRumble", "Try a short pulse when you turn on gamepad rumble." },
@@ -1835,7 +1930,7 @@ function UI:BuildLibraryPanel(panel)
 	local listPane = CreateFrame("Frame", nil, panel)
 	listPane:SetPoint("TOPLEFT")
 	listPane:SetPoint("BOTTOMLEFT")
-	listPane:SetWidth(365)
+	listPane:SetWidth(346)
 	StylePane(listPane, "sidebar")
 
 	local header = Section(listPane, "Template library")
@@ -1843,14 +1938,15 @@ function UI:BuildLibraryPanel(panel)
 	self.libraryListHeader = header
 	self.libraryFilters = {}
 	for index, group in ipairs({ "My class", "Class packs", "General", "Targeting", "Utility", "Development" }) do
-		local filter = self:MakeButton(listPane, group, 110, function()
+		local filter = self:MakeButton(listPane, group == "Development" and "Dev tools" or group, 104, function()
 			self.libraryGroupFilter = group
 			self.libraryPack = nil
 			self.libraryList:ResetScroll()
 			self:RefreshLibrary()
 		end)
+		if group == "Development" then filter:SetActionIcon(glyph("bug")) end
 		filter:SetHeight(28)
-		filter:SetPoint("TOPLEFT", 12 + ((index - 1) % 3) * 115, -83 - math.floor((index - 1) / 3) * 32)
+		filter:SetPoint("TOPLEFT", 12 + ((index - 1) % 3) * 109, -83 - math.floor((index - 1) / 3) * 32)
 		self.libraryFilters[group] = filter
 	end
 
@@ -1858,7 +1954,7 @@ function UI:BuildLibraryPanel(panel)
 	inner:SetPoint("TOPLEFT", 12, -152)
 	inner:SetPoint("BOTTOMRIGHT", -12, 8)
 
-	self.libraryList = self:CreateList(inner, 47)
+	self.libraryList = self:CreateList(inner, 43)
 	self.libraryList.dragHint = "Click to preview. Drag to the Editor tab icon to stage this template."
 	self.libraryList:SetEmptyText("No library macros match.")
 
@@ -2173,7 +2269,7 @@ function UI:ShowLibraryDetail(item)
 	color = color or MUTED
 	self.libraryRequirements:SetTextColor(color[1], color[2], color[3])
 	self.libraryBodyLabel:SetText(("%d / %d"):format(#item.body, MV.MAX_BODY))
-	self.libraryBodySet(item.body)
+	self.libraryBodySet(ColorMacroCommands(item.body))
 	for scope, button in pairs(self.libraryScopeButtons) do button:SetActive(self.libraryScope == scope) end
 	self:UpdateLibraryActions(item)
 end
@@ -2282,12 +2378,12 @@ function UI:BuildMacroSkills(panel)
 	tree:SetPoint("BOTTOMLEFT")
 	tree:SetWidth(740)
 	StylePane(tree)
-	Section(tree, "Macro Skills")
+	Section(tree, "Macro syntax")
 
 	local detail = CreateFrame("Frame", nil, panel)
 	detail:SetPoint("TOPLEFT", tree, "TOPRIGHT", 10, 0)
 	detail:SetPoint("BOTTOMRIGHT")
-	StylePane(detail)
+	Skin.Panel(detail):SetColorTexture(unpack(INSPECTOR_FILL))
 
 	local title = Section(detail, "")
 	local lessonPortrait = SkillNode(title:GetParent(), 32, 134400, "Frame")
@@ -2366,14 +2462,15 @@ function UI:BuildMacroSkills(panel)
 	local root = CreateFrame("Frame", nil, tree)
 	root:SetSize(206, 36)
 	root:SetPoint("TOP", 0, -48)
-	Card(root, "control")
+	Card(root, "footer")
+	SetBorderColor(root, unpack(C.divider))
 	local rootLabel = Text(root, 20, TEXT, "CENTER")
 	rootLabel:SetPoint("CENTER")
 	rootLabel:SetText("Macro Skills")
 	local rootStem = tree:CreateTexture(nil, "BORDER")
 	rootStem:SetPoint("TOP", root, "BOTTOM")
 	rootStem:SetSize(2, 8)
-	rootStem:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.9)
+	rootStem:SetColorTexture(unpack(C.accentLine))
 	local branches = MV.MACRO_SKILL_BRANCHES or {}
 	local branchWidth, branchSpacing = 220, 244
 	local nodes = {}
@@ -2408,7 +2505,7 @@ function UI:BuildMacroSkills(panel)
 		description:SetText(skill.desc)
 		useCase:SetText(selected.use)
 		exampleLabel:SetText(selected.class:upper() .. " EXAMPLE")
-		setExample(selected.body)
+		setExample(ColorMacroCommands(selected.body))
 		showIf(aliasLabel, skill.commandIndex)
 		showIf(aliasSearch, skill.commandIndex)
 		showIf(aliasesPane, skill.commandIndex)
@@ -2433,8 +2530,9 @@ function UI:BuildMacroSkills(panel)
 		local heading = CreateFrame("Frame", nil, tree)
 		heading:SetSize(branchWidth, 28)
 		heading:SetPoint("TOPLEFT", x, -100)
-		Card(heading, "control")
-		local header = Text(heading, 18, TEXT, "CENTER")
+		Card(heading, "footer")
+		SetBorderColor(heading, unpack(C.divider))
+		local header = Text(heading, 17, ACTIVE_BAR, "CENTER")
 		header:SetPoint("CENTER")
 		header:SetText(branch.label)
 		local branchIcon = heading:CreateTexture(nil, "ARTWORK")
@@ -2449,7 +2547,7 @@ function UI:BuildMacroSkills(panel)
 		stem:SetPoint("TOPLEFT", tree, "TOPLEFT", x + 5, -124)
 		stem:SetWidth(2)
 		stem:SetHeight(#branch.lessons * 43 - 15)
-		stem:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.82)
+		stem:SetColorTexture(unpack(C.accentLine))
 		for row, skill in ipairs(branch.lessons) do
 			local position = #nodes + 1
 			local node = self:MakeButton(tree, skill.label, 200, function()
@@ -2483,27 +2581,28 @@ function UI:BuildEditorPanel(panel)
 	local footer = ActionFooter(panel)
 	local ui = self
 
+	StylePane(panel)
 	local header = Section(panel, "New macro")
 	self.editorHeader = header
 
 	local nameLabel = Text(panel, 15, TEXT)
-	nameLabel:SetPoint("TOPLEFT", 125, -53)
+	nameLabel:SetPoint("TOPLEFT", 104, -53)
 	nameLabel:SetText("Name")
 
-	local name = ui:MakeEditBox(panel, 300, 34)
-	name:SetPoint("TOPLEFT", 125, -75)
+	local name = ui:MakeEditBox(panel, 248, 33)
+	name:SetPoint("TOPLEFT", 104, -75)
 	name:SetMaxLetters(MV.MAX_NAME)
 	self.editorName = name
 
 	local iconLabel = Text(panel, 15, TEXT)
-	iconLabel:SetPoint("TOPLEFT", 443, -53)
+	iconLabel:SetPoint("TOPLEFT", 369, -53)
 	iconLabel:SetText("Icon (file ID or texture path)")
 
-	local icon = ui:MakeEditBox(panel, 300, 34)
-	icon:SetPoint("TOPLEFT", 443, -75)
+	local icon = ui:MakeEditBox(panel, 240, 33)
+	icon:SetPoint("TOPLEFT", 369, -75)
 	self.editorIcon = icon
 
-	local portrait = SkillNode(panel, 89, 134400, "Frame")
+	local portrait = SkillNode(panel, 71, 134400, "Frame")
 	portrait:SetPoint("TOPLEFT", 17, -48)
 	portrait.iconRing:Hide()
 	local preview = portrait.icon
@@ -2516,15 +2615,15 @@ function UI:BuildEditorPanel(panel)
 	end)
 
 	local scopeLabel = Text(panel, 15, TEXT)
-	scopeLabel:SetPoint("TOPLEFT", 770, -53)
+	scopeLabel:SetPoint("TOPLEFT", 624, -53)
 	scopeLabel:SetText("Scope")
 
 	self.scopeButtons = {}
-	local account = ui:MakeButton(panel, "Account-wide", 155, function() ui:SetEditorScope("account") end)
-	account:SetPoint("TOPLEFT", 770, -75)
+	local account = ui:MakeButton(panel, "Account-wide", 126, function() ui:SetEditorScope("account") end)
+	account:SetPoint("TOPLEFT", 624, -75)
 	account:SetHeight(34)
 
-	local character = ui:MakeButton(panel, "Character only", 164, function() ui:SetEditorScope("char") end)
+	local character = ui:MakeButton(panel, "Character only", 136, function() ui:SetEditorScope("char") end)
 	character:SetPoint("LEFT", account, "RIGHT", 6, 0)
 	character:SetHeight(34)
 
@@ -2538,14 +2637,14 @@ function UI:BuildEditorPanel(panel)
 
 	local bodyLabel = Text(panel, 12, TEXT)
 	bodyLabel:SetPoint("TOPLEFT", 14, -139)
-	bodyLabel:SetText("BODY")
+	bodyLabel:SetText("Macro text")
 
 	local body = CreateFrame("EditBox", nil, panel)
 	body:SetPoint("TOPLEFT", 14, -155)
 	body:SetPoint("BOTTOMRIGHT", -14, 16)
 	body:SetMultiLine(true)
 	body:SetAutoFocus(false)
-	Skin.Font(body, 15)
+	Skin.Font(body, 14)
 	body:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
 	body:SetTextInsets(12, 12, 11, 31)
 	body:SetMaxLetters(4000)
@@ -2698,10 +2797,10 @@ function UI:BuildEditorSyntax(panel, bodyLabel)
 	self.syntaxFilter = "All"
 	self.editorBodyLabel = bodyLabel
 	local palette = CreateFrame("Frame", nil, panel)
-	palette:SetPoint("TOPRIGHT", -14, -139)
+	palette:SetPoint("TOPRIGHT", -14, -44)
 	palette:SetPoint("BOTTOMRIGHT", -14, 16)
 	palette:SetWidth(326)
-	StylePane(palette, "sidebar")
+	Skin.Panel(palette):SetColorTexture(unpack(INSPECTOR_FILL))
 	Section(palette, "Syntax palette")
 	self.syntaxPanel = palette
 
@@ -2737,7 +2836,8 @@ function UI:BuildEditorSyntax(panel, bodyLabel)
 	rack:SetPoint("BOTTOMLEFT", 14, 16)
 	rack:SetPoint("BOTTOMRIGHT", -352, 16)
 	rack:SetHeight(146)
-	Card(rack, "sidebar")
+	Card(rack, "scrim")
+	SetBorderColor(rack, unpack(C.divider))
 	rack:EnableMouse(true)
 	rack:SetScript("OnReceiveDrag", function() self:TakeSyntaxCursor(true) end)
 	rack:SetScript("OnMouseUp", function(_, key)
@@ -3117,7 +3217,7 @@ end
 local SHEET_COLUMNS = 6
 local SHEET_ROWS    = 6
 local SHEET_SLOTS   = SHEET_COLUMNS * SHEET_ROWS
-local SHEET_ICON    = 74
+local SHEET_ICON    = 59
 local SHEET_CELL_WIDTH = SHEET_ICON
 local SHEET_GAP     = 6
 
@@ -3746,10 +3846,11 @@ function UI:BuildSheetPanel(panel)
 		slotNumber:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
 		slotNumber:SetText(tostring(position))
 
-		slot.plus = Text(slot, 21, MUTED, "CENTER")
-		slot.plus:SetPoint("CENTER", 0, 0)
-		slot.plus:SetAlpha(0.42)
-		slot.plus:SetText("+")
+		slot.plus = slot:CreateTexture(nil, "ARTWORK")
+		Skin.SetIcon(slot.plus, glyph("plus"))
+		slot.plus:SetSize(14, 14)
+		slot.plus:SetPoint("CENTER")
+		slot.plus:SetAlpha(0.52)
 
 		slot:SetScript("OnMouseDown", function(self, button)
 			if button ~= "LeftButton" then return end
@@ -3831,10 +3932,11 @@ function UI:BuildSheetPanel(panel)
 		ui:RefreshSheet()
 		ui:SetStatus(("Sheet saved - %d of %d slots filled."):format(ui:SheetCount(), SHEET_SLOTS), false, "success")
 	end)
-	save:SetPoint("LEFT", 108, 0)
+	save:SetPoint("RIGHT", -108, 0)
+	save:SetHeight(36)
 	local placement = Text(footer, 15, MUTED)
-	placement:SetPoint("LEFT", save, "RIGHT", 16, 0)
-	placement:SetPoint("RIGHT", -16, 0)
+	placement:SetPoint("LEFT", 12, 0)
+	placement:SetPoint("RIGHT", save, "LEFT", -16, 0)
 	self.sheetPlacementHint = placement
 
 	-- One level back from the last clear or move. Dimmed rather than disabled, so
@@ -3842,7 +3944,7 @@ function UI:BuildSheetPanel(panel)
 	local undo = ui:MakeButton(footer, "Undo", 92, function()
 		ui:UndoSheet()
 	end)
-	undo:SetPoint("LEFT", 8, 0)
+	undo:SetPoint("RIGHT", -8, 0)
 	undo:SetHeight(36)
 	undo:SetAlpha(0.4)
 	undo:SetScript("OnEnter", function(self)
@@ -3899,7 +4001,7 @@ function UI:BuildMakerPanel(panel)
 	local listPane = CreateFrame("Frame", nil, panel)
 	listPane:SetPoint("TOPLEFT")
 	listPane:SetPoint("BOTTOMLEFT")
-	listPane:SetWidth(267)
+	listPane:SetWidth(280)
 	StylePane(listPane, "sidebar")
 
 	local listHeader = Section(listPane, "Add steps")
@@ -3912,7 +4014,7 @@ function UI:BuildMakerPanel(panel)
 		ui:RefreshMaker()
 	end
 	local spells = ui:MakeButton(listPane, "Spells", 76, function() setSource("spells") end)
-	spells:SetPoint("TOPLEFT", 12, -83)
+	spells:SetPoint("TOPLEFT", 12, -46)
 	spells:SetHeight(28)
 	local macros = ui:MakeButton(listPane, "Macros", 79, function() setSource("macros") end)
 	macros:SetPoint("LEFT", spells, "RIGHT", 4, 0)
@@ -3935,8 +4037,8 @@ function UI:BuildMakerPanel(panel)
 	local inspector = CreateFrame("Frame", nil, panel)
 	inspector:SetPoint("TOPRIGHT")
 	inspector:SetPoint("BOTTOMRIGHT")
-	inspector:SetWidth(342)
-	StylePane(inspector, "sidebar")
+	inspector:SetWidth(358)
+	Skin.Panel(inspector):SetColorTexture(unpack(INSPECTOR_FILL))
 	self.makerInspector = inspector
 	self.makerInspectorTitle = Section(inspector, "Conditions")
 	local inspectorHint = Text(inspector, 15, MUTED)
@@ -3989,7 +4091,7 @@ function UI:BuildMakerPanel(panel)
 	drop:EnableMouse(true)
 	Paint(drop, unpack(C.scrim))
 	Border(drop, unpack(C.border))
-	local dropIcon = ActionSkillIcon(drop, "Interface\\Icons\\INV_Misc_Bag_10", 18)
+	local dropIcon = ActionSkillIcon(drop, glyph("icon-interact"), 16)
 	dropIcon:SetPoint("LEFT", 10, 0)
 
 	local dropText = Text(drop, 13, MUTED, "CENTER")
@@ -4014,12 +4116,16 @@ function UI:BuildMakerPanel(panel)
 	drop:SetScript("OnEnter", function() SetBorderColor(drop, ACCENT[1], ACCENT[2], ACCENT[3], 1) end)
 	drop:SetScript("OnLeave", function() SetBorderColor(drop, unpack(C.border)) end)
 
+	local settingsRule = Divider(pane, false, 12)
+	settingsRule:ClearAllPoints()
+	settingsRule:SetPoint("BOTTOMLEFT", 12, 112)
+	settingsRule:SetPoint("BOTTOMRIGHT", -12, 112)
 	local nameLabel = Text(pane, 10, MUTED)
-	nameLabel:SetPoint("TOPLEFT", 12, -82)
+	nameLabel:SetPoint("BOTTOMLEFT", 12, 91)
 	nameLabel:SetText("NAME")
 
 	local name = ui:MakeEditBox(pane, 150, 24)
-	name:SetPoint("TOPLEFT", 52, -78)
+	name:SetPoint("BOTTOMLEFT", 52, 85)
 	name:SetMaxLetters(MV.MAX_NAME)
 	name:SetScript("OnTextChanged", function(self)
 		if ui.makerSettingName then return end
@@ -4036,11 +4142,11 @@ function UI:BuildMakerPanel(panel)
 	AttachTooltip(scope, "Macro scope", { "Click to switch where Maker saves the built macro." })
 
 	local iconLabel = Text(pane, 10, MUTED)
-	iconLabel:SetPoint("TOPLEFT", 12, -116)
+	iconLabel:SetPoint("BOTTOMLEFT", 12, 57)
 	iconLabel:SetText("ICON")
 
 	local iconRow = CreateFrame("Frame", nil, pane)
-	iconRow:SetPoint("TOPLEFT", 52, -108)
+	iconRow:SetPoint("BOTTOMLEFT", 52, 51)
 	iconRow:SetSize(420, MAKER_ICON_SIZE)
 	self.makerIconRow = iconRow
 	self.makerIconButtons = {}
@@ -4068,9 +4174,9 @@ function UI:BuildMakerPanel(panel)
 	counter:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 	local scroll = CreateFrame("ScrollFrame", nil, pane)
-	scroll:SetPoint("TOPLEFT", 12, -137)
-	-- Ends above the row that holds Runs/Reset, so those two never sit on a step.
-	scroll:SetPoint("BOTTOMRIGHT", -12, 48)
+	scroll:SetPoint("TOPLEFT", 12, -76)
+	-- Keep the identity and run controls outside the scrollable tree.
+	scroll:SetPoint("BOTTOMRIGHT", -12, 113)
 	scroll:EnableMouseWheel(true)
 
 	local child = CreateFrame("Frame", nil, scroll)
@@ -4080,25 +4186,28 @@ function UI:BuildMakerPanel(panel)
 	self.makerStepScroll, self.makerStepChild = scroll, child
 	self.makerGaps = {}
 	local spine = child:CreateTexture(nil, "BACKGROUND")
-	spine:SetWidth(2)
+	spine:SetWidth(1)
 	spine:SetPoint("TOP", child, "TOP", 0, -22)
 	spine:SetPoint("BOTTOM", child, "BOTTOM", 0, 21)
 	spine:SetColorTexture(unpack(C.accentLine))
 	local start = CreateFrame("Frame", nil, child)
 	start:SetSize(124, 30)
 	start:SetPoint("TOP", child, "TOP", 0, -3)
-	Card(start, "control")
+	Card(start, "footer")
+	SetBorderColor(start, unpack(C.divider))
 	local startLabel = Text(start, 13, MUTED, "CENTER")
 	startLabel:SetPoint("CENTER", 11, 0)
 	startLabel:SetText("Start")
 	local startIcon = start:CreateTexture(nil, "ARTWORK")
-	startIcon:SetSize(19, 19)
+	startIcon:SetSize(14, 14)
 	startIcon:SetPoint("RIGHT", startLabel, "LEFT", -5, 0)
-	startIcon:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+	Skin.SetIcon(startIcon, glyph("chevron-right"))
+	Skin.TintGlyph(startIcon, ACTIVE_BAR)
 	local output = CreateFrame("Frame", nil, child)
 	output:SetSize(145, 30)
 	output:SetPoint("BOTTOM", child, "BOTTOM", 0, 4)
-	Card(output, "control")
+	Card(output, "footer")
+	SetBorderColor(output, unpack(C.divider))
 	local outputLabel = Text(output, 13, MUTED, "CENTER")
 	outputLabel:SetPoint("CENTER")
 	outputLabel:SetText("Macro output")
@@ -4151,9 +4260,9 @@ function UI:BuildMakerPanel(panel)
 	self.makerMakeButton = makeOne
 
 	local previewCard = CreateFrame("Frame", nil, inspector)
-	previewCard:SetPoint("TOPLEFT", 0, -325)
+	previewCard:SetPoint("TOPLEFT", 0, -330)
 	previewCard:SetPoint("BOTTOMRIGHT")
-	StylePane(previewCard)
+	Skin.Panel(previewCard):SetColorTexture(unpack(INSPECTOR_FILL))
 	local previewTitle = Section(previewCard, "Macro preview")
 	counter:ClearAllPoints()
 	counter:SetParent(previewTitle:GetParent())
@@ -4164,8 +4273,9 @@ function UI:BuildMakerPanel(panel)
 	previewBox:SetPoint("BOTTOMRIGHT", -12, 12)
 	Card(previewBox, "scrim")
 	SetBorderColor(previewBox, unpack(C.border))
-	local _, preview, setPreview = CreateBodyView(previewBox)
+	local _, preview, setPreview = CreateBodyView(previewBox, 11)
 	if preview.SetNonSpaceWrap then preview:SetNonSpaceWrap(true) end
+	if preview.SetSpacing then preview:SetSpacing(3) end
 	self.makerBodySet = setPreview
 
 	local footer = ActionFooter(panel)
@@ -4205,7 +4315,7 @@ function UI:BuildMakerPanel(panel)
 	end)
 	build:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-	local clear = ui:MakeButton(pane, "Clear", 92, function() ui:MakerRun("clear", ui.ClearMaker) end)
+	local clear = ui:MakeButton(pane, "Clear", 78, function() ui:MakerRun("clear", ui.ClearMaker) end)
 	clear:SetPoint("BOTTOMLEFT", 12, 12)
 	self.makerClearButton = clear
 
@@ -4232,8 +4342,8 @@ function UI:BuildMakerPanel(panel)
 	readiness:SetMaxLines(2)
 	self.makerReadiness = readiness
 	share:SetHeight(36)
-	local skills = ui:MakeButton(pane, "Skills", 68, function() ui:SwitchTab("skills") end)
-	skills:SetPoint("LEFT", clear, "RIGHT", 8, 0)
+	local skills = ui:MakeButton(pane, "Skills", 65, function() ui:SwitchTab("skills") end)
+	skills:SetPoint("LEFT", clear, "RIGHT", 5, 0)
 	share:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText("Share or load a sequence", 1, 1, 1)
@@ -4265,8 +4375,8 @@ function UI:BuildMakerPanel(panel)
 
 	-- Each spell node opens this card from its conditions branch.
 	local conds = CreateFrame("Frame", nil, inspector)
-	conds:SetSize(326, 274)
-	conds:SetPoint("TOPLEFT", 8, -42)
+	conds:SetSize(344, 279)
+	conds:SetPoint("TOP", inspector, "TOP", 0, -42)
 	conds:EnableMouse(true)
 	conds:Hide()
 
@@ -4280,22 +4390,24 @@ function UI:BuildMakerPanel(panel)
 	self.makerCondHeader:SetText("Target and conditions")
 
 	-- The target and condition chips share the inspector and remain available together.
-	local targetLabel = Text(conds, 13, MUTED)
-	targetLabel:SetPoint("TOPLEFT", 6, -53)
-	targetLabel:SetText("Target")
+	Subsection(conds, "Target", 5, -53)
 	local targetNames = { target = "Current", player = "Self" }
+	local targetIcons = { target = "qol-target", mouseover = "move", focus = "eye",
+		player = "icon-use", cursor = "cross", none = "circle" }
 
 	self.makerTargetButtons = {}
 	for i, entry in ipairs(MV.MAKER_TARGETS) do
 		local column, line = (i - 1) % 3, math.floor((i - 1) / 3)
-		local button = ui:MakeButton(conds, targetNames[entry.token] or entry.token:gsub("^%l", string.upper), 100, function()
+		local button = ui:MakeButton(conds, targetNames[entry.token] or entry.token:gsub("^%l", string.upper), 106, function()
 			if ui.drag or ui.dragConsumedClick then return end
 			ui:MakerRun("target", ui.SetMakerTarget, entry.token == "target" and "clear" or entry.token)
 		end)
-		button:SetPoint("TOPLEFT", 6 + column * 107, -74 - line * 31)
+		button:SetPoint("TOPLEFT", 6 + column * 112, -73 - line * 31)
 		button:SetHeight(27)
+		button.fixedActionIcon = glyph(targetIcons[entry.token])
+		button:SetActionIcon(button.fixedActionIcon)
 		ui:BindContentDrag(button, function()
-			return { makerOption = { target = entry.token }, icon = actionIconFor(entry.token) }
+			return { makerOption = { target = entry.token }, icon = button.fixedActionIcon }
 		end)
 		button:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -4310,9 +4422,7 @@ function UI:BuildMakerPanel(panel)
 		self.makerTargetButtons[entry.token] = button
 	end
 
-	local condLabel = Text(conds, 13, MUTED)
-	condLabel:SetPoint("TOPLEFT", 6, -149)
-	condLabel:SetText("Include when")
+	local condLabel = Subsection(conds, "Include when", 6, -147)
 	local health = ui:MakeButton(conds, "Health %?", 92, function()
 		ui:SetStatus("WoW macro conditions cannot compare health percentages. A spell such as Execute handles its own health requirement.")
 	end)
@@ -4324,22 +4434,23 @@ function UI:BuildMakerPanel(panel)
 	local conditionOrder = { harm = 0, nodead = 1, help = 2, exists = 3, combat = 4, nomod = 5,
 		["mod:shift"] = 6, ["mod:ctrl"] = 7, ["mod:alt"] = 8 }
 	local labels = { harm = "Hostile", help = "Friendly", nomod = "No mod", exists = "Exists", combat = "Combat" }
-	local conditionIcons = { help = "Interface\\Icons\\INV_Misc_GroupNeedMore",
-		["mod:shift"] = "Interface\\Icons\\INV_Misc_Key_03", ["mod:ctrl"] = "Interface\\Icons\\INV_Misc_Key_04",
-		["mod:alt"] = "Interface\\Icons\\INV_Misc_Key_06" }
+	local conditionIcons = { harm = "cross", nodead = "check", help = "icon-group",
+		exists = "eye", combat = "bolt", nomod = "key",
+		["mod:shift"] = "key", ["mod:ctrl"] = "key", ["mod:alt"] = "key" }
 	for _, entry in ipairs(MV.MAKER_CONDITIONS) do
 		local position = conditionOrder[entry.token]
 		local column, line = position % 3, math.floor(position / 3)
 		local label = labels[entry.token] or entry.label
-		local button = ui:MakeButton(conds, label, 100, function()
+		local button = ui:MakeButton(conds, label, 106, function()
 			if ui.drag or ui.dragConsumedClick then return end
 			ui:MakerRun("condition", ui.ToggleMakerCondition, entry.token)
 		end)
-		button:SetPoint("TOPLEFT", condLabel, "TOPLEFT", column * 107, -16 - line * 27)
+		button:SetPoint("TOPLEFT", condLabel, "TOPLEFT", column * 112, -19 - line * 30)
 		button:SetHeight(26)
-		if conditionIcons[entry.token] then button:SetActionIcon(conditionIcons[entry.token]) end
+		button.fixedActionIcon = glyph(conditionIcons[entry.token])
+		button:SetActionIcon(button.fixedActionIcon)
 		ui:BindContentDrag(button, function()
-			return { makerOption = { condition = entry.token }, icon = conditionIcons[entry.token] or actionIconFor(label) }
+			return { makerOption = { condition = entry.token }, icon = button.fixedActionIcon }
 		end)
 		button.label:ClearAllPoints()
 		button.label:SetPoint("LEFT", button.actionIcon, "RIGHT", 5, 0)
@@ -4347,7 +4458,8 @@ function UI:BuildMakerPanel(panel)
 		button.labelReserve = 10
 		button:FitSkillLabel()
 		local checkmark = button:CreateTexture(nil, "OVERLAY")
-		checkmark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+		Skin.SetIcon(checkmark, glyph("check"))
+		Skin.TintGlyph(checkmark, ACTIVE_BAR)
 		checkmark:SetSize(13, 13)
 		checkmark:SetPoint("RIGHT", -3, 0)
 		checkmark:Hide()
@@ -4568,7 +4680,9 @@ function UI:RefreshMaker()
 			local gap = self.makerGaps[position] or self:CreateMakerGap(position)
 			showIf(gap, position <= #steps + 1 and #steps < MV.MAKER_MAX_STEPS)
 			SetBorderColor(gap, ACCENT[1], ACCENT[2], ACCENT[3], position == insertAt and 1 or 0.5)
-			gap.mark:SetAlpha(position == insertAt and 1 or 0.85)
+			local selected = position == insertAt
+			gap.roundedSurface:SetColorTexture(unpack(selected and C.accent or C.scrim))
+			Skin.TintGlyph(gap.icon, selected and C.onAccent or ACTIVE_BAR)
 		end
 	end
 
@@ -4664,10 +4778,11 @@ function UI:RefreshMakerPreview(maker)
 	if self.makerBodySet then
 		local preview = ""
 		if first then
-			preview = body:sub(1, first - 1):gsub("|", "||") .. "|cffffd77a"
-				.. body:sub(first, last):gsub("|", "||") .. "|r" .. body:sub(last + 1):gsub("|", "||")
+			preview = ColorMacroCommands(body:sub(1, first - 1)) .. "|cffffd77a"
+				.. body:sub(first, last):gsub("|", "||") .. "|r"
+				.. ColorMacroCommands(body:sub(last + 1))
 		elseif #maker.steps > 0 then
-			preview = body:gsub("|", "||")
+			preview = ColorMacroCommands(body)
 		end
 		self.makerBodySet(preview)
 	end
@@ -4739,16 +4854,12 @@ end
 
 function UI:CreateMakerGap(position)
 	local child = self.makerStepChild
-	local gap = SkillNode(child, MAKER_GAP_SIZE, "Interface\\Buttons\\UI-PlusButton-Up")
+	local gap = SkillNode(child, MAKER_GAP_SIZE, glyph("plus"))
 	gap:SetPoint("CENTER", child, "TOP",
 		0, -(MAKER_TREE_START + (position - 1) * MAKER_ROW_HEIGHT - MAKER_GAP_SIZE / 2))
 	gap:SetFrameLevel(child:GetFrameLevel() + 2)
-	gap.icon:Hide()
-	gap.iconRing:Hide()
-	local mark = Text(gap, 16, ACCENT, "CENTER")
-	mark:SetPoint("CENTER", 0, 1)
-	mark:SetText("+")
-	gap.mark = mark
+	gap.icon:SetSize(12, 12)
+	Skin.TintGlyph(gap.icon, ACTIVE_BAR)
 	gap:SetScript("OnClick", function()
 		if self:CursorHoldsSomething() then
 			self:MakerRun("insert at gap", self.MakerTakeCursor, position)
@@ -4785,14 +4896,21 @@ function UI:CreateMakerRow(index)
 	row:SetPoint("TOPRIGHT", 0, -offset)
 
 	local plate = CreateFrame("Button", nil, row)
-	plate:SetSize(236, MAKER_NODE_HEIGHT)
+	plate:SetSize(246, MAKER_NODE_HEIGHT)
 	plate:SetPoint("CENTER", row)
 	Card(plate, "control")
 	local tint = plate:CreateTexture(nil, "BACKGROUND", nil, 1)
 	tint:SetAllPoints()
-	tint:SetColorTexture(unpack(C.selected))
+	tint:SetColorTexture(unpack(TREE_SELECTION))
 	tint:Hide()
 	row.selection = tint
+	local edge = plate:CreateTexture(nil, "ARTWORK")
+	edge:SetPoint("TOPLEFT", 0, 0)
+	edge:SetPoint("BOTTOMLEFT", 0, 0)
+	edge:SetWidth(2)
+	edge:SetColorTexture(unpack(C.accent))
+	edge:Hide()
+	row.selectionEdge = edge
 	row.plate = plate
 	local node = SkillNode(plate, 44, 134400)
 	node:SetPoint("LEFT", 6, 0)
@@ -4918,7 +5036,7 @@ function UI:SelectMakerNode(index)
 		self:RefreshMaker()
 	end
 	self.makerReviewStep = nil
-	if step.kind == "spell" then return self:ToggleMakerConditions(index) end
+	if step.kind == "spell" then return self:OpenMakerConditions(index, self.makerRows[index]) end
 	local macro, err = MV:MakerFindMacro(step.value, step.scope)
 	if not macro then return self:SetStatus(err or "Source macro is unavailable.", true) end
 	self.selectedMacroIndex = macro.index
@@ -5177,6 +5295,7 @@ function UI:RefreshMakerConditions()
 		SetBorderColor(row.node, unpack(selected and C.accentLine or C.border))
 		SetBorderColor(row.plate, unpack(selected and C.accentLine or C.border))
 		showIf(row.selection, selected)
+		showIf(row.selectionEdge, selected)
 		row.cond:SetActive(selected or row.hasConditions)
 		row.branch:SetAlpha(selected and 1 or 0.75)
 		row.node.iconRing:SetVertexColor(unpack(selected and C.accent or C.icon))

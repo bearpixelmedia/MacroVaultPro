@@ -183,8 +183,10 @@ if (process.argv.includes('--check-addon')) {
   const liveAddon = path.resolve(__dirname, '../../MacroVaultPro');
   const tabIds = ['welcome', 'macros', 'maker', 'library', 'editor', 'sheet', 'tools', 'skills'];
   const luaTabs = tabIds.map(id => JSON.stringify(id)).join(', ');
+  const glyphs = fs.readdirSync(path.join(liveAddon, 'Media/Aurora/Glyphs'));
   for (const [source, bundled] of [
-    ['Polestar_Skins/Skins/Aurora/Media/veil.tga', 'veil.tga'],
+    ...glyphs.map(name => ['Polestar/Media/UI/' + name, 'Glyphs/' + name]),
+    ['Polestar_Skins/Skins/Aurora/Media/curtain.tga', 'curtain.tga'],
     ['Polestar/Media/Fonts/Inter-Medium.ttf', 'Inter-Medium.ttf'],
     ['Polestar/Media/Fonts/Inter-SemiBold.ttf', 'Inter-SemiBold.ttf'],
   ]) {
@@ -203,7 +205,7 @@ if (process.argv.includes('--check-addon')) {
 local addon = MacroVaultPro
 local ui = addon.UI
 ui:Show("welcome")
-assert(ui.frame.auroraVeil:IsShown(), "Aurora window veil was not painted")
+assert(ui.frame.auroraCurtain:IsShown(), "Aurora guide curtain was not painted")
 assert(not ui.makerBroken, ui.makerBroken)
 local font, size = ui.frame.title:GetFont()
 emit({ colors = addon.Skin.colors, font = font, heroSize = size })
@@ -211,6 +213,7 @@ for _, id in ipairs(tabIds) do
   ui:SwitchTab(id)
   assert(ui.activeTab == id, "Tab did not open: " .. id)
   for key, panel in pairs(ui.panels) do
+    assert(addon.Skin.IsGlyph(ui.tabs[key].fixedActionIcon), "Missing Polestar tab glyph: " .. key)
     assert(panel:IsShown() == (key == id), "Panel visibility mismatch: " .. key)
     assert(ui.tabs[key].tabLine:IsShown() == (key == id), "Atlas marker mismatch: " .. key)
   end
@@ -218,8 +221,10 @@ for _, id in ipairs(tabIds) do
     local maker = addon:GetMaker()
     assert(addon:AddMakerStep("spell", "Frostbolt", 135846))
     assert(addon:AddMakerStep("spell", "Fireball", 135812))
-    ui:RefreshMaker()
-    ui:SelectMakerNode(2)
+    ui:SwitchTab("welcome")
+    ui:SwitchTab("maker")
+    assert(ui.makerCondStep == 2 and ui.makerRows[2].selectionEdge:IsShown(),
+      "Maker did not open with its latest spell in the inspector")
     ui:SetMakerTarget("mouseover")
     ui:ToggleMakerCondition("harm")
     ui:ToggleMakerCondition("nodead")

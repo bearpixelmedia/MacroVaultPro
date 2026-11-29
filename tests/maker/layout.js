@@ -64,6 +64,8 @@ local function region(kind, name, parent)
     end
   end
   function r:CreateTexture() return region("Texture", nil, r) end
+  function r:SetTexture(file) r.texture = file end
+  function r:GetTexture() return r.texture end
   function r:CreateFontString() return region("FontString", nil, r) end
   function r:SetText(text) r.text = text end
   function r:GetText() return r.text end
@@ -121,7 +123,7 @@ check("the maker panel builds against the stubs", builtPanel, tostring(panelErr)
 
 local card = UI.makerCondPopup
 check("the condition card allows three columns of readable toggles",
-  card ~= nil and card.width == 326 and card.height == 274,
+  card ~= nil and card.width == 344 and card.height == 279,
   card and (card.width .. "x" .. card.height) or "no card")
 
 if builtPanel and card then
@@ -1509,9 +1511,8 @@ do
   local checkbox = UI.welcomeCheckbox
   check("welcome opens unchecked when no preference is saved",
     UI.frame:IsShown() and welcome:IsShown() and UI.activeTab == "welcome" and not checkbox:GetChecked())
-  local closeGlyph, presetCard, preferenceLabel
+  local presetCard, preferenceLabel
   for _, region in ipairs(REGIONS) do
-    if region.parent == dismiss.actionIcon.parent and region:GetText() == "X" then closeGlyph = region end
     if region:GetText() == "Start with a class preset" then presetCard = region.parent end
     if region:GetText() == "Skip Welcome on startup" then preferenceLabel = region end
   end
@@ -1523,7 +1524,7 @@ do
   check("welcome has a visible square X at the top right",
     dismiss == UI.frame.close and dismiss:IsShown()
       and dismiss.width == dismiss.height and dismiss.points[1].point == "TOPRIGHT"
-      and closeGlyph and closeGlyph:IsShown() and closeGlyph.points[1].point == "CENTER")
+      and dismiss.actionIcon:IsShown() and dismiss.actionIcon:GetTexture() == MV.Skin.Glyph("close"))
   dismiss.scripts.OnClick()
   UI:ShowWelcome()
   check("welcome only shows automatically once per load", not UI.frame:IsShown())

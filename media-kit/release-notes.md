@@ -17,6 +17,18 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.91
+
+- Refined all eight Aurora Atlas tabs after checking them in WoW. The Welcome window is shorter, and work tabs have clearer headings and descriptions.
+- Moved Editor's syntax palette alongside the full workspace. Maker, Library, My macros, and Skills highlight macro commands in previews.
+- Matched the Tools tile order to the mockup, moved Sheet actions to the right, and made room for Maker's reset controls and longer preview lines.
+
+## 1.0.3.90
+
+- All eight tabs use the Polestar Aurora curtain, Atlas navigation, and Polestar action glyphs alongside the original spell and macro artwork.
+- Maker opens with the latest spell selected. The centered skill tree has clearer insertion points, and the Conditions panel groups targets and conditions above the highlighted macro preview.
+- Welcome gives the vault artwork and walkthrough more room. Library uses a narrower catalog, Editor separates the line builder from the syntax palette, and Sheet uses a compact six-by-six grid.
+
 ## 1.0.3.89
 
 - Select Current in Maker to restore the default target. The preview updates immediately and keeps the existing built macro until you rebuild.
