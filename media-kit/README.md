@@ -15,3 +15,13 @@ Capture a new gallery from the release running in WoW. Show the Maker tree with 
 ## Verifying a published build
 
 From the repository root, run `tools/upload-curseforge.ps1 -VerifyId <file id>`. The script downloads the public archive and compares its SHA-256 with the matching file in `dist/`. A successful verification reports `IDENTICAL`.
+
+## Aurora Atlas design verification
+
+Open [the interactive preview](mockups/macro-vault-pro-aurora-atlas.html) to inspect the approved design. The verifier checks the bundled artwork against Polestar, loads the actual addon through the WoW fixture, and renders all eight tabs to `addon-all-tabs.svg`.
+
+Set `LUA` to a Lua 5.1 interpreter. Provide the Polestar 0.4.3.1 source checkout and the WoW AddOns folder containing Polestar and Polestar_Skins.
+
+```text
+node media-kit/mockups/verify-aurora-atlas.cjs "<Polestar checkout>" "<WoW AddOns>" "<output directory>"
+```

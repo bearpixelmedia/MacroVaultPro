@@ -1,11 +1,11 @@
-# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.91)
+# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.92)
 
-Installed build: **MacroVaultPro 1.0.3.91**, stamp `[2026-11-29al]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
+Installed build: **MacroVaultPro 1.0.3.92**, stamp `[2026-11-29am]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
 
 ## 0. You are on the new build
 
 - [ ] `/reload`
-- [ ] `/mvpro selftest` reports `1.0.3.91`, build `2026-11-29al`, interface `16001`.
+- [ ] `/mvpro selftest` reports `1.0.3.92`, build `2026-11-29am`, interface `16001`.
 - [ ] Pick up a saved macro. Check that the banner names it while it is on the cursor and clears after you place or cancel it. Reopen the window and verify the pickup instruction has cleared.
 - [ ] Open `/mvpro welcome` and click **Start with a class preset**. Check that Library opens in the same window.
 - [ ] Click tab labels and the action labels in My macros, Library, Editor, Tools, and Skills. Drag a macro icon from My macros and verify it uses the native action-bar cursor.

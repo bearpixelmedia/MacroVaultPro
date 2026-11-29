@@ -176,7 +176,7 @@ local function Border(region, r, g, b, a)
 end
 
 local function SetBorderColor(region, r, g, b, a)
-	if region.roundedSurface then region.roundedSurface:SetBorderColor(r, g, b, a) end
+	if region.surface then region.surface:SetBorderColor(r, g, b, a) end
 	for _, edge in ipairs(region.borderEdges or {}) do
 		edge:SetColorTexture(r, g, b, a)
 	end
@@ -213,8 +213,8 @@ local function StylePane(frame, role)
 end
 
 local function Card(frame, role)
-	frame.roundedSurface = Skin.Panel(frame)
-	frame.roundedSurface:SetColorTexture(unpack(C[role or "control"]))
+	frame.surface = Skin.Panel(frame)
+	frame.surface:SetColorTexture(unpack(C[role or "control"]))
 end
 
 local function Divider(parent, top, x)
@@ -354,7 +354,7 @@ local function SkillAction(parent, label, width, onClick)
 	Card(button, "control")
 	local tile = SkillNode(button, 24, actionIconFor(label), "Frame")
 	button.actionIcon, button.actionRing, button.actionTile = tile.icon, tile.iconRing, tile
-	button.normalFill = button.roundedSurface or tile.roundedSurface
+	button.normalFill = button.surface
 	local hover = button:CreateTexture(nil, "HIGHLIGHT")
 	hover:SetAllPoints(button)
 	hover:SetColorTexture(unpack(C.hover))
@@ -395,8 +395,8 @@ local function SkillAction(parent, label, width, onClick)
 		Skin.SetIcon(self.actionIcon, file)
 		self.usesGlyph = Skin.IsGlyph(file)
 		showIf(self.actionRing, not self.usesGlyph)
-		tile.roundedSurface:SetColorTexture(unpack(self.usesGlyph and C.transparent or C.control))
-		tile.roundedSurface:SetBorderColor(unpack(self.usesGlyph and C.transparent or C.border))
+		tile.surface:SetColorTexture(unpack(self.usesGlyph and C.transparent or C.control))
+		tile.surface:SetBorderColor(unpack(self.usesGlyph and C.transparent or C.border))
 		if self.usesGlyph then Skin.TintGlyph(self.actionIcon, self.isPrimary and C.onAccent or self.glyphColor) end
 	end
 	button:SetActionIcon(actionIconFor(label))
@@ -658,16 +658,16 @@ function UI:CreateList(parent, rowHeight)
 	function list:ApplySelection()
 		for _, row in ipairs(self.rows) do
 			local active = row.item ~= nil and row.item.key == self.selectedKey
-			local surface = row.node.roundedSurface
+			local surface = row.node.surface
 			if active then
 				SetBorderColor(row.node, ACCENT[1], ACCENT[2], ACCENT[3], 1)
 				SetBorderColor(row, ACCENT[1], ACCENT[2], ACCENT[3], 1)
-				if row.roundedSurface then row.roundedSurface:SetColorTexture(unpack(C.selected)) end
+				if row.surface then row.surface:SetColorTexture(unpack(C.selected)) end
 				if surface then surface:SetColorTexture(unpack(C.selected)) end
 			else
 				SetBorderColor(row.node, unpack(C.border))
 				SetBorderColor(row, unpack(C.border))
-				if row.roundedSurface then row.roundedSurface:SetColorTexture(unpack(C.panel)) end
+				if row.surface then row.surface:SetColorTexture(unpack(C.panel)) end
 				if surface then surface:SetColorTexture(unpack(C.control)) end
 			end
 		end
@@ -779,8 +779,8 @@ function UI:Build()
 		Skin.Font(button.label, 13, "", true)
 		button.actionTile:SetSize(20, 20)
 		button.actionIcon:SetSize(17, 17)
-		button.actionTile.roundedSurface:SetColorTexture(0, 0, 0, 0)
-		button.actionTile.roundedSurface:SetBorderColor(0, 0, 0, 0)
+		button.actionTile.surface:SetColorTexture(0, 0, 0, 0)
+		button.actionTile.surface:SetBorderColor(0, 0, 0, 0)
 		button.actionRing:Hide()
 		button.label:ClearAllPoints()
 		button.label:SetPoint("CENTER", 12, 0)
@@ -3316,7 +3316,7 @@ end
 
 function UI:UpdateSlotBorder(slot)
 	local entry = self:GetSheet()[slot.sheetSlot]
-	local surface = slot.roundedSurface
+	local surface = slot.surface
 	if surface then surface:SetColorTexture(unpack(C.panel)) end
 	if self.sheetDropTarget == slot.sheetSlot then
 		local color = self.sheetDropColor or ACCENT
@@ -4681,7 +4681,7 @@ function UI:RefreshMaker()
 			showIf(gap, position <= #steps + 1 and #steps < MV.MAKER_MAX_STEPS)
 			SetBorderColor(gap, ACCENT[1], ACCENT[2], ACCENT[3], position == insertAt and 1 or 0.5)
 			local selected = position == insertAt
-			gap.roundedSurface:SetColorTexture(unpack(selected and C.accent or C.scrim))
+			gap.surface:SetColorTexture(unpack(selected and C.accent or C.scrim))
 			Skin.TintGlyph(gap.icon, selected and C.onAccent or ACTIVE_BAR)
 		end
 	end

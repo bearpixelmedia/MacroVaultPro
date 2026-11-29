@@ -17,6 +17,10 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.92
+
+- Removed two unused textures from the earlier window design. All eight tabs use the existing Aurora Atlas styling.
+
 ## 1.0.3.91
 
 - Refined all eight Aurora Atlas tabs after checking them in WoW. The Welcome window is shorter, and work tabs have clearer headings and descriptions.
