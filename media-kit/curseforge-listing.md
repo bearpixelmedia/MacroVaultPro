@@ -35,6 +35,4 @@ These eight replacement images were captured in WoW Forever with MacroVaultPro 1
 
 ## Current release
 
-[MacroVaultPro 1.0.3.92](https://www.curseforge.com/wow/addons/macrovaultpro/files/9915607) is tagged Release for Forever 1.60.1. The public download matches `dist/MacroVaultPro-1.0.3.92.zip`. The release notes are stored in `changelog-1.0.3.92.md`.
-
-[MacroVaultPro 1.0.3.93](https://www.curseforge.com/wow/addons/macrovaultpro/files/9916064) is live as a Release for Forever 1.60.1. The public download matches `dist/MacroVaultPro-1.0.3.93.zip`. The release notes are stored in `changelog-1.0.3.93.md`.
+[MacroVaultPro 1.0.3.95](https://www.curseforge.com/wow/addons/macrovaultpro/files/9919736) is live as a Release for Forever 1.60.1. The download from the public Files tab matches `dist/MacroVaultPro-1.0.3.95.zip`. The release notes are stored in `changelog-1.0.3.95.md`.
