@@ -82,7 +82,7 @@ local TAB_STEPS = {
 		{ "Save and place", "Save your macro. The button becomes Pick up when the macro is ready." },
 	},
 	sheet = {
-		{ "Fill the sheet", "Drag a macro icon onto a plus tile." },
+		{ "Choose a layout", "Pick Shared or This character, then drag a macro icon onto a plus tile." },
 		{ "Arrange your slots", "Drag between slots to reorder. Right-click to clear. Undo reverses the last change." },
 		{ "Open a macro", "Click a filled slot to open My macros. Changes to the layout save as you go." },
 	},
@@ -3228,10 +3228,33 @@ local function sheetKey(entry)
 	return tostring(entry.scope or "account") .. "|" .. tostring(entry.name or "")
 end
 
+function UI:SheetScope()
+	return MacroVaultProCharacterDB and MacroVaultProCharacterDB.sheetScope == "char" and "char" or "shared"
+end
+
+function UI:SetSheetScope(scope)
+	local previous = self:SheetScope()
+	if scope == previous then return end
+
+	self:CancelDrag()
+	self.sheetPlacement = nil
+	self.sheetUndoByScope = self.sheetUndoByScope or {}
+	self.sheetUndoByScope[previous] = self.sheetUndo
+	self.sheetUndo = self.sheetUndoByScope[scope]
+	self.sheet = nil
+
+	MacroVaultProCharacterDB = MacroVaultProCharacterDB or {}
+	MacroVaultProCharacterDB.sheetScope = scope
+	self:SetStatus("")
+	self:RefreshSheet()
+	self:Feedback("select")
+end
+
 function UI:GetSheet()
 	if not self.sheet then
 		self.sheet = {}
-		local saved = MacroVaultProDB and MacroVaultProDB.sheet
+		local db = self:SheetScope() == "char" and MacroVaultProCharacterDB or MacroVaultProDB
+		local saved = db and db.sheet
 		if type(saved) == "table" then
 			for position = 1, SHEET_SLOTS do
 				local entry = saved[position]
@@ -3254,12 +3277,13 @@ function UI:SheetCount()
 end
 
 function UI:SaveSheet()
-	local saved = {}
-	for position, entry in pairs(self:GetSheet()) do
-		saved[position] = { name = entry.name, scope = entry.scope }
+	local saved = self:CopySheet()
+	if self:SheetScope() == "char" then
+		MacroVaultProCharacterDB.sheet = saved
+	else
+		MacroVaultProDB = MacroVaultProDB or {}
+		MacroVaultProDB.sheet = saved
 	end
-	MacroVaultProDB = MacroVaultProDB or {}
-	MacroVaultProDB.sheet = saved
 end
 
 -- One level of undo for the two destructive things this tab does: clearing a
@@ -3409,6 +3433,11 @@ function UI:RefreshSheet()
 
 	if self.sheetHeader then
 		self.sheetHeader:SetText(("Macro Sheet  %d/%d"):format(self:SheetCount(), SHEET_SLOTS))
+	end
+	if self.sheetScopeButtons then
+		local scope = self:SheetScope()
+		self.sheetScopeButtons.shared:SetActive(scope == "shared")
+		self.sheetScopeButtons.char:SetActive(scope == "char")
 	end
 	if self.sheetPlacementHint then
 		self.sheetPlacementHint:SetText(self.sheetPlacement
@@ -3828,6 +3857,15 @@ function UI:BuildSheetPanel(panel)
 
 	local header = Section(sheetPane, "Macro Sheet")
 	self.sheetHeader = header
+
+	local character = ui:MakeButton(sheetPane, "This character", 124, function() ui:SetSheetScope("char") end)
+	character:SetPoint("TOPRIGHT", -13, -8)
+	AttachTooltip(character, "This character", { "Use a Sheet layout saved for this character." }, "ANCHOR_LEFT")
+	local shared = ui:MakeButton(sheetPane, "Shared", 94, function() ui:SetSheetScope("shared") end)
+	shared:SetPoint("RIGHT", character, "LEFT", -6, 0)
+	shared:SetActionIcon(glyph("layers"))
+	AttachTooltip(shared, "Shared", { "Use the Sheet layout shared across your characters." }, "ANCHOR_LEFT")
+	self.sheetScopeButtons = { shared = shared, char = character }
 
 	local grid = CreateFrame("Frame", nil, sheetPane)
 	grid:SetPoint("TOP", sheetPane, "TOP", 0, -49)

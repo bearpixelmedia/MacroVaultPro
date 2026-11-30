@@ -12,9 +12,9 @@ ADDON_NAME = ADDON_NAME or "MacroVaultPro"
 MV = MV or _G.MacroVaultPro or {}
 _G.MacroVaultPro = MV
 
-MV.VERSION = "1.0.3.104"
+MV.VERSION = "1.0.3.105"
 -- Printed by /mvpro selftest so a report says which copy of the files is loaded.
-MV.BUILD = "2026-11-30ae"
+MV.BUILD = "2026-11-30af"
 
 -- Drag bookkeeping for /mvpro diag. A counter is bumped by the path that
 -- actually started or finished the drag, so a retest report can say which of
@@ -1147,20 +1147,18 @@ function MV:MakerFindMacro(name, scope)
 
 	local matches = {}
 	for _, macro in ipairs(self:GetMacros()) do
-		if macro.name == name then
+		if macro.name == name and (not scope or macro.scope == scope) then
 			matches[#matches + 1] = macro
 		end
 	end
 
-	if #matches == 0 then return nil end
-	if #matches == 1 then return matches[1] end
-
-	if scope then
-		for _, macro in ipairs(matches) do
-			if macro.scope == scope then return macro end
+	if #matches == 0 then
+		if scope == "char" then
+			return nil, ("this character doesn’t have '%s'"):format(name)
 		end
+		return nil, ("the macro '%s' is unavailable"):format(name)
 	end
-
+	if #matches == 1 then return matches[1] end
 	return nil, ("%d macros are named '%s' - rename one of them in the client"):format(#matches, name)
 end
 
@@ -1184,9 +1182,7 @@ function MV:MakerStepLines(step)
 		end
 
 		local macro, why = self:MakerFindMacro(step.value, step.scope)
-		if not macro then
-			return nil, why or ("the macro '%s' has been renamed or deleted"):format(tostring(step.value))
-		end
+		if not macro then return nil, why end
 
 		-- The maker's own output sits in the same macro list as everything else,
 		-- so it can be added to its own sequence. Composing that would copy the

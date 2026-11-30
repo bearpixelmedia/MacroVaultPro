@@ -41,6 +41,9 @@ const notesSource = fs.readFileSync(path.join(root, "media-kit", "release-notes.
 const tocVersion = (tocSource.match(/^##\s*Version:\s*(.+?)\s*$/m) || [])[1];
 const coreVersion = (coreSource.match(/MV\.VERSION\s*=\s*"([^"]+)"/) || [])[1];
 const stamp = (coreSource.match(/MV\.BUILD\s*=\s*"([^"]+)"/) || [])[1];
+docCheck("the .toc registers separate account and character databases",
+  /^## SavedVariables:\s*MacroVaultProDB\s*$/m.test(tocSource) &&
+  /^## SavedVariablesPerCharacter:\s*MacroVaultProCharacterDB\s*$/m.test(tocSource));
 docCheck("the .toc and the addon report one version",
   !!tocVersion && tocVersion === coreVersion, tocVersion + " / " + coreVersion);
 docCheck("the build stamp is dated and lettered", /^\d{4}-\d{2}-\d{2}[a-z]{2}$/.test(stamp || ""), stamp);
@@ -297,6 +300,18 @@ local _, ambiguous = MV:ComposeMaker()
 check("duplicate names are refused without a scope",
   #ambiguous == 1 and ambiguous[1]:find("named") ~= nil, ambiguous[1])
 MV:RemoveMakerStep(3)
+
+do
+  local getMacros = MV.GetMacros
+  local accountMacro = getMacros(MV)[1]
+  MV.GetMacros = function() return { accountMacro } end
+  local lines, problem = MV:MakerStepLines({ kind = "macro", value = accountMacro.name, scope = "char" })
+  check("a missing character macro never resolves to a same-name account macro",
+    not lines and problem:find("this character", 1, true))
+  check("a legacy step without scope can still resolve a unique saved macro",
+    MV:MakerFindMacro(accountMacro.name) == accountMacro)
+  MV.GetMacros = getMacros
+end
 
 local saved = MacroVaultProDB.maker
 check("saved variables hold the sequence",

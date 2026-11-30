@@ -1,11 +1,11 @@
-# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.104)
+# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.105)
 
-Installed build: **MacroVaultPro 1.0.3.104**, stamp `[2026-11-30ae]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
+Installed build: **MacroVaultPro 1.0.3.105**, stamp `[2026-11-30af]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
 
 ## 0. You are on the new build
 
 - [ ] `/reload`
-- [ ] `/mvpro selftest` reports `1.0.3.104`, build `2026-11-30ae`, interface `16001`.
+- [ ] `/mvpro selftest` reports `1.0.3.105`, build `2026-11-30af`, interface `16001`.
 - [ ] Open `/mvpro errors` with a saved external Lua error. Check that the source name appears under **Other or unknown sources**. Verify that a fresh external error stays in that section and that its message and traceback are readable.
 - [x] Verify the new vault mark in the addon list, on the minimap, in the window header, and on Welcome. Click the minimap icon to open the window.
 - [ ] Pick up a saved macro. Check that the banner names it while it is on the cursor and clears after you place or cancel it. Reopen the window and verify the pickup instruction has cleared.
@@ -58,6 +58,7 @@ Installed build: **MacroVaultPro 1.0.3.104**, stamp `[2026-11-30ae]`. **One Butt
 - [ ] Edit a saved macro and use Reload saved. The first click must preserve the draft and the second must reopen the saved version. Customize in Library should open a draft. Saving that draft should change the gold action to Pick up.
 - [ ] In Sheet, select a macro and click an empty slot. Verify placement, then undo it. Clicking a filled slot still opens the macro.
 - [x] Select a macro in Sheet and click a slot whose original macro is unavailable. Verify the replacement appears, Undo restores the original reference, and both actions dismiss their old tooltips.
+- [ ] In Sheet, switch from Shared to This character and place a macro in an empty slot. Switch to Shared, then back, and check that the slot and Undo belong to the character layout. Reload on the same character and check that its selected layout and slot return. Switch characters and check that the other personal layout is separate.
 - [ ] In Skills, use Previous and Next across branches. In Tools, open Error log and run Diagnostics.
 
 ## My macros to Maker
@@ -88,6 +89,7 @@ Installed build: **MacroVaultPro 1.0.3.104**, stamp `[2026-11-30ae]`. **One Butt
 - [ ] Open via the minimap, switch through all six tabs, then close and reopen on the last tab. Confirm the active tab, heading, footer, and window controls remain legible.
 - [ ] Search My macros, Maker, Library, and Sheet independently. Verify each restores its own search, Escape clears it, an empty result has no actionable hidden selection, and a normal refresh preserves the list scroll position.
 - [ ] In Maker, edit the name, scope, or steps after building. Check that Pick up changes to Rebuild macro. Clear the steps, then use Undo clear and verify order, icons, and conditions return.
+- [ ] Open a draft on a character that lacks one of the draft's saved character macros. Check that Maker identifies the unavailable step and asks you to review it.
 - [ ] In Editor, change a field. Check Unsaved changes appears, Pick up asks you to save, and the indicator clears after saving.
 - [ ] Open a filled Sheet slot while My macros has a conflicting search. Verify it opens the correct macro.
 - [ ] In Tools, confirm the combat note is visible. Open the error log and check the hint clears the Close button. Clear log should ask for a second click. Close or Copy cancels the prompt.

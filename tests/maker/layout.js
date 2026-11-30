@@ -1629,6 +1629,47 @@ UI.search:SetText("")
 UI.search.scripts.OnTextChanged(UI.search)
 
 do
+  local characterDB = MacroVaultProCharacterDB
+  local sharedSheet, sharedUndo, undoCache = UI.sheet, UI.sheetUndo, UI.sheetUndoByScope
+  local sharedSaved = MacroVaultProDB.sheet
+  local sharedCount = UI:SheetCount()
+  local scopeButtons = UI.sheetScopeButtons
+  UI.sheetPlacement = wideMacro
+  UI:PressDrag({ macro = wideMacro })
+  scopeButtons.char.scripts.OnClick()
+  check("a first-use character layout is empty and releases a pending Shared drag",
+    UI:SheetScope() == "char" and UI:SheetCount() == 0 and not UI.sheetPlacement and not UI.pressDrag)
+  UI:DropOnSlot(36, { macro = wideMacro })
+  local characterUndo = UI.sheetUndo
+  check("character edits save to the character database and preserve the legacy Shared layout",
+    MacroVaultProCharacterDB.sheet[36].name == wideMacro.name and MacroVaultProDB.sheet == sharedSaved)
+  scopeButtons.shared.scripts.OnClick()
+  check("Shared restores the selected layout and its own Undo",
+    UI:SheetScope() == "shared" and UI:SheetCount() == sharedCount and UI.sheetUndo == sharedUndo)
+  scopeButtons.char.scripts.OnClick()
+  check("switching back restores the character slot and its own Undo",
+    UI:GetSheet()[36].name == wideMacro.name and UI.sheetUndo == characterUndo)
+  UI:UndoSheet()
+  check("undoing in a character layout leaves Shared untouched",
+    UI:SheetCount() == 0 and MacroVaultProDB.sheet == sharedSaved)
+  UI:DropOnSlot(36, { macro = wideMacro })
+  local firstCharacter = MacroVaultProCharacterDB
+  MacroVaultProCharacterDB = nil
+  UI.sheet, UI.sheetUndo, UI.sheetUndoByScope = nil, nil, nil
+  check("another character starts in Shared with no personal layout yet",
+    UI:SheetScope() == "shared" and UI:SheetCount() == sharedCount)
+  scopeButtons.char.scripts.OnClick()
+  check("another character's personal layout has no entry from the first character", UI:SheetCount() == 0)
+  MacroVaultProCharacterDB = firstCharacter
+  UI.sheet, UI.sheetUndo, UI.sheetUndoByScope = nil, nil, nil
+  check("a new session reloads the first character's layout and scope",
+    UI:SheetScope() == "char" and UI:GetSheet()[36].name == wideMacro.name)
+  MacroVaultProCharacterDB = characterDB
+  UI.sheet, UI.sheetUndo, UI.sheetUndoByScope = sharedSheet, sharedUndo, undoCache
+  UI:RefreshSheet()
+end
+
+do
   SLASH_MVP_SYNTAX1, SLASH_MVP_SYNTAX2 = "/mvptestalias", "/MVPTESTALIAS"
   local entries = MV:MacroSyntaxCatalog({ { name = "Fireball", icon = 1 } })
   local byName, aliasCount = {}, 0

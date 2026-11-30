@@ -17,6 +17,11 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.105
+
+- Sheet has a **Shared** layout and a separate **This character** layout. Your existing layout is under Shared, and each layout keeps its own Undo.
+- Maker reports when the current character is missing a macro used by a draft and keeps same-name macros in their original scope.
+
 ## 1.0.3.104
 
 - Sheet clears its Undo tooltip when it restores the previous layout.
