@@ -17,6 +17,19 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.104
+
+- Sheet clears its Undo tooltip when it restores the previous layout.
+
+## 1.0.3.103
+
+- Sheet explains when a macro is unavailable on the current character and clears the old tooltip after placement.
+
+## 1.0.3.102
+
+- Search saved macros by name in Maker’s pickup grid, or scroll over the icons to change pages.
+- Replace a missing macro in Sheet by selecting a macro and clicking the affected slot. Undo restores the previous layout.
+
 ## 1.0.3.101
 
 - Maker's Gamepad pickup grid leaves the quest waypoint clear. Close the grid to return to the same Conditions panel.

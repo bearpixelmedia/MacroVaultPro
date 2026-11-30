@@ -1373,6 +1373,25 @@ do
   check("the last pickup page displays just the remaining two macros",
     grid.pageLabel:GetText() == "2 / 2" and grid.slots[2]:IsShown() and not grid.slots[3]:IsShown()
       and grid.previous.enabled and not grid.next.enabled)
+  grid.search:SetText("  sAvEd 37  ")
+  grid.search.scripts.OnTextChanged(grid.search)
+  check("pickup search finds a macro on a later page and shows only the match",
+    grid.selected == saved[37] and grid.page == 1 and not grid.next:IsShown()
+      and not grid.slots[2]:IsShown() and grid.clearSearch:IsShown())
+  grid.search:SetText("[missing")
+  grid.search.scripts.OnTextChanged(grid.search)
+  check("an empty pickup search result has no draggable selection",
+    grid.empty:IsShown() and not grid.selected and not grid.slots[1]:IsShown() and not grid.slots[1].macro)
+  grid.clearSearch.scripts.OnClick()
+  grid.search.scripts.OnTextChanged(grid.search)
+  check("clearing search brings the built macro back first",
+    grid.selected == built and grid.placeholder:IsShown() and not grid.empty:IsShown())
+  cursor = "item"
+  grid.slots[1].scripts.OnMouseWheel(grid.slots[1], -1)
+  check("pickup wheel leaves icons in place while the cursor holds something", grid.page == 1)
+  cursor = nil
+  grid.slots[1].scripts.OnMouseWheel(grid.slots[1], -1)
+  check("pickup wheel moves between pages directly from the icon grid", grid.page == 2)
   grid.previous.scripts.OnClick()
   local slot = grid.slots[2]
   slot.scripts.OnMouseDown(slot, "LeftButton")
@@ -1580,6 +1599,26 @@ if emptySlot then
   UI:DropOnSlot(emptySlot.sheetSlot, { macro = wideMacro })
   check("dropping the same macro in its own slot preserves the prior undo",
     undoBeforeNoOp ~= nil and UI.sheetUndo == undoBeforeNoOp)
+end
+do
+  local staleSlot, validSlot = UI.sheetSlots[1], emptySlot
+  local sheet = UI:GetSheet()
+  local oldEntry, oldUndo = sheet[staleSlot.sheetSlot], UI.sheetUndo
+  local missing = { name = "Unresolvable macro", scope = "char" }
+  sheet[staleSlot.sheetSlot] = missing
+  UI:RefreshSheet()
+  sheetSource.scripts.OnClick(sheetSource)
+  staleSlot.scripts.OnClick(staleSlot, "LeftButton")
+  check("Sheet click placement repairs a missing macro and still enforces one slot per macro",
+    UI:GetSheet()[staleSlot.sheetSlot].name == wideMacro.name
+      and (validSlot == staleSlot or not UI:GetSheet()[validSlot.sheetSlot]))
+  UI:UndoSheet()
+  check("undo restores the original missing reference and the previous macro position",
+    UI:GetSheet()[staleSlot.sheetSlot].name == missing.name
+      and (validSlot == staleSlot or UI:GetSheet()[validSlot.sheetSlot].name == wideMacro.name))
+  UI:GetSheet()[staleSlot.sheetSlot], UI.sheetUndo = oldEntry, oldUndo
+  UI:SaveSheet()
+  UI:RefreshSheet()
 end
 sheetSource.scripts.OnClick(sheetSource)
 UI.search:SetText("an impossible macro name")

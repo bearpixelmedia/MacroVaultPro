@@ -3284,6 +3284,7 @@ function UI:UndoSheet()
 		return false
 	end
 
+	GameTooltip:Hide()
 	self.sheet = undo.entries
 	self.sheetUndo = nil
 	self:SaveSheet()
@@ -3366,7 +3367,7 @@ function UI:RefreshSheet()
 			function(item)
 				self.sheetPlacement = item
 				self.sheetList:SetSelected(item.key)
-				self.sheetPlacementHint:SetText(("Click an empty slot to place %s."):format(item.name))
+				self.sheetPlacementHint:SetText(("Place %s in an empty slot or replace an unavailable macro."):format(item.name))
 			end,
 			function(item) self:PressDrag({ macro = item }) end,
 			function(item) self:BeginDrag({ macro = item }, "client") end
@@ -3411,7 +3412,7 @@ function UI:RefreshSheet()
 	end
 	if self.sheetPlacementHint then
 		self.sheetPlacementHint:SetText(self.sheetPlacement
-			and ("Click an empty slot to place %s."):format(self.sheetPlacement.name)
+			and ("Place %s in an empty slot or replace an unavailable macro."):format(self.sheetPlacement.name)
 			or "Select or drag a macro to an empty slot.")
 	end
 
@@ -3770,6 +3771,7 @@ function UI:DropOnSlot(target, drag)
 		return
 	end
 	local before = self:CopySheet()
+	GameTooltip:Hide()
 
 	if drag.slot then
 		sheet[drag.slot], sheet[target] = sheet[target], sheet[drag.slot]
@@ -3896,7 +3898,9 @@ function UI:BuildSheetPanel(panel)
 				GameTooltip:AddLine("Click to select it in My macros; right-click to clear this slot.", 0.55, 0.55, 0.63, true)
 			elseif entry then
 				GameTooltip:SetText(entry.name, 1, 0.5, 0.45)
-				GameTooltip:AddLine("That macro has been renamed or deleted. Right-click to clear the slot.", 0.82, 0.82, 0.88, true)
+				GameTooltip:AddLine(entry.scope == "char" and "This character doesn’t have that macro." or "The saved macro is missing.",
+					0.82, 0.82, 0.88, true)
+				GameTooltip:AddLine("Select a replacement and click this slot, or right-click to clear it.", 0.82, 0.82, 0.88, true)
 			else
 				GameTooltip:SetText("Empty slot", 1, 1, 1)
 				GameTooltip:AddLine("Drag a macro here from the list on the left.", 0.72, 0.70, 0.80, true)
@@ -3918,7 +3922,7 @@ function UI:BuildSheetPanel(panel)
 			if ui.drag or ui.dragConsumedClick then return end
 			local macro = ui:SheetMacroAt(self.sheetSlot)
 			local placement = ui.sheetPlacement
-			if placement and not ui:GetSheet()[self.sheetSlot] then
+			if placement and not macro then
 				ui.sheetPlacement = nil
 				if sameMacro(placement, MV:GetMacro(placement.index)) then
 					ui:DropOnSlot(self.sheetSlot, { macro = placement })
@@ -5597,7 +5601,8 @@ function UI:MakerPickupProblem(maker, body, problems)
 end
 
 local PICKUP_COLUMNS, PICKUP_ROWS, PICKUP_TILE, PICKUP_GAP = 6, 3, 46, 8
-local PICKUP_HINT = "Select an icon, then drag it to your bar."
+local PICKUP_GRID_TOP, PICKUP_MIN_HEIGHT = 104, 205
+local PICKUP_HINT = "Drag a macro icon to your action bar."
 local GAMEPAD_PICKUP_HINT = "Drag an icon to an empty Gamepad slot."
 
 function UI:BuildMakerPickupGrid()
@@ -5607,6 +5612,7 @@ function UI:BuildMakerPickupGrid()
 	frame:SetFrameStrata("FULLSCREEN_DIALOG")
 	frame:SetClampedToScreen(true)
 	frame:EnableMouse(true)
+	frame:EnableMouseWheel(true)
 	frame:Hide()
 	StylePane(frame, "sidebar")
 	tinsert(UISpecialFrames, "MacroVaultProPickupGrid")
@@ -5620,16 +5626,52 @@ function UI:BuildMakerPickupGrid()
 	frame.hint:SetPoint("TOPLEFT", 14, -45)
 	frame.hint:SetPoint("RIGHT", -14, 0)
 
+	local search = self:MakeEditBox(frame, 316, 24)
+	search:SetPoint("TOPLEFT", 14, -68)
+	search:SetTextInsets(8, 30, 0, 0)
+	search:SetScript("OnEnterPressed", function(box) box:ClearFocus() end)
+	search:SetScript("OnEscapePressed", function(box)
+		box:SetText("")
+		box:ClearFocus()
+	end)
+	search:SetScript("OnTextChanged", function()
+		if frame:IsShown() then self:MakerRun("filter pickup grid", self.FilterMakerPickupGrid, 1) end
+	end)
+	frame.search = search
+	frame.placeholder = Text(search, 14, MUTED)
+	frame.placeholder:SetPoint("LEFT", 8, 0)
+	frame.placeholder:SetText("Find a saved macro")
+	frame.clearSearch = self:MakeButton(search, "x", 22, function()
+		search:SetText("")
+		search:SetFocus()
+	end)
+	frame.clearSearch:SetPoint("RIGHT", -1, 0)
+	AttachTooltip(frame.clearSearch, "Clear macro search", {}, "ANCHOR_LEFT")
+
+	frame.empty = Text(frame, 14, MUTED, "CENTER")
+	frame.empty:SetPoint("TOP", 0, -119)
+	frame.empty:SetText("No saved macros match.")
+
+	local function pageByWheel(_, delta)
+		if delta == 0 or self:CursorHoldsSomething() then return end
+		self:MakerRun("page pickup grid", self.SetMakerPickupPage, frame.page + (delta < 0 and 1 or -1))
+	end
+	frame:SetScript("OnMouseWheel", pageByWheel)
 	frame.slots = {}
 	for position = 1, PICKUP_COLUMNS * PICKUP_ROWS do
 		local slot = SkillNode(frame, PICKUP_TILE, 134400)
 		local column = (position - 1) % PICKUP_COLUMNS
 		local row = math.floor((position - 1) / PICKUP_COLUMNS)
-		slot:SetPoint("TOPLEFT", 14 + column * (PICKUP_TILE + PICKUP_GAP), -73 - row * (PICKUP_TILE + PICKUP_GAP))
+		slot:SetPoint("TOPLEFT", 14 + column * (PICKUP_TILE + PICKUP_GAP), -PICKUP_GRID_TOP - row * (PICKUP_TILE + PICKUP_GAP))
 		slot:RegisterForClicks("LeftButtonUp")
 		slot:RegisterForDrag("LeftButton")
+		slot:EnableMouseWheel(true)
+		slot:SetScript("OnMouseWheel", pageByWheel)
 		slot:SetScript("OnMouseDown", function(button, mouseButton)
-			if mouseButton == "LeftButton" then button.pressedMacro = button.macro end
+			if mouseButton == "LeftButton" then
+				search:ClearFocus()
+				button.pressedMacro = button.macro
+			end
 		end)
 		slot:SetScript("OnClick", function(button)
 			local macro = button.pressedMacro or button.macro
@@ -5667,7 +5709,8 @@ function UI:BuildMakerPickupGrid()
 			if not macro then return end
 			GameTooltip:SetOwner(button, "ANCHOR_LEFT")
 			GameTooltip:SetText(macro.name, 1, 1, 1)
-			GameTooltip:AddLine(macro.scope == "char" and "Character macro" or "Account macro", 0.82, 0.82, 0.88)
+			local scope = macro.scope == "char" and "Character" or "Account"
+			GameTooltip:AddLine(("%s macro · WoW slot %d"):format(scope, macro.index), 0.82, 0.82, 0.88)
 			GameTooltip:AddLine("Click to select. Drag to an action bar.", 0.72, 0.70, 0.80)
 			GameTooltip:Show()
 		end)
@@ -5689,6 +5732,7 @@ function UI:BuildMakerPickupGrid()
 	frame.pageLabel:SetPoint("LEFT", frame.previous, "RIGHT", 1, 0)
 	frame.pageLabel:SetPoint("RIGHT", frame.next, "LEFT", -1, 0)
 	frame:SetScript("OnHide", function()
+		search:ClearFocus()
 		for _, slot in ipairs(frame.slots) do
 			slot.pressedMacro, slot.dragMacro = nil, nil
 		end
@@ -5719,8 +5763,9 @@ function UI:SetMakerPickupPage(page)
 	local pages = math.max(1, math.ceil(#frame.macros / count))
 	frame.page = math.max(1, math.min(page, pages))
 	local offset = (frame.page - 1) * count
-	local rows = math.ceil(math.min(count, #frame.macros - offset) / PICKUP_COLUMNS)
-	frame:SetHeight(174 + (rows - 1) * (PICKUP_TILE + PICKUP_GAP))
+	local rows = math.max(1, math.ceil(math.min(count, #frame.macros - offset) / PICKUP_COLUMNS))
+	frame:SetHeight(PICKUP_MIN_HEIGHT + (rows - 1) * (PICKUP_TILE + PICKUP_GAP))
+	showIf(frame.empty, #frame.macros == 0)
 	frame.pageLabel:SetText(("%d / %d"):format(frame.page, pages))
 	showIf(frame.pageLabel, pages > 1)
 	showIf(frame.previous, pages > 1)
@@ -5745,14 +5790,29 @@ function UI:SetMakerPickupPage(page)
 	self:SelectMakerPickupMacro(selected or frame.slots[1].macro)
 end
 
+function UI:FilterMakerPickupGrid(page)
+	local frame = self.makerPickupGrid
+	local rawSearch = frame.search:GetText() or ""
+	local term = MV.trim(rawSearch):lower()
+	showIf(frame.placeholder, rawSearch == "")
+	showIf(frame.clearSearch, rawSearch ~= "")
+	GameTooltip:Hide()
+	local matchesByName = {}
+	for _, macro in ipairs(frame.allMacros) do
+		if matches(macro.name, term) then matchesByName[#matchesByName + 1] = macro end
+	end
+	frame.macros = matchesByName
+	self:SetMakerPickupPage(page)
+end
+
 function UI:RefreshMakerPickupGrid(built)
 	local frame = self.makerPickupGrid
 	local macros = { built }
 	for _, macro in ipairs(MV:GetMacros()) do
 		if macro.index ~= built.index then macros[#macros + 1] = macro end
 	end
-	frame.macros = macros
-	self:SetMakerPickupPage(frame.page or 1)
+	frame.allMacros = macros
+	self:FilterMakerPickupGrid(frame.page or 1)
 end
 
 function UI:OpenMakerPickupGrid()
@@ -5772,6 +5832,7 @@ function UI:OpenMakerPickupGrid()
 	if self.makerShare then self.makerShare:Hide() end
 	if self.makerBlockDialog then self.makerBlockDialog:Hide() end
 	frame.page, frame.selected = 1, nil
+	frame.search:SetText("")
 	self:RefreshMakerPickupGrid(MV:GetMacro(maker.macroIndex))
 	GameTooltip:Hide()
 	frame:ClearAllPoints()
