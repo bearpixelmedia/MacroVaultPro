@@ -1,11 +1,11 @@
-# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.96)
+# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.97)
 
-Installed build: **MacroVaultPro 1.0.3.96**, stamp `[2026-11-29aq]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
+Installed build: **MacroVaultPro 1.0.3.97**, stamp `[2026-11-29ar]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
 
 ## 0. You are on the new build
 
 - [ ] `/reload`
-- [ ] `/mvpro selftest` reports `1.0.3.96`, build `2026-11-29aq`, interface `16001`.
+- [ ] `/mvpro selftest` reports `1.0.3.97`, build `2026-11-29ar`, interface `16001`.
 - [ ] Open `/mvpro errors` with a saved external Lua error. Check that the source name appears under **Other or unknown sources**. Verify that a fresh external error stays in that section and that its message and traceback are readable.
 - [x] Verify the new vault mark in the addon list, on the minimap, in the window header, and on Welcome. Click the minimap icon to open the window.
 - [ ] Pick up a saved macro. Check that the banner names it while it is on the cursor and clears after you place or cancel it. Reopen the window and verify the pickup instruction has cleared.
@@ -97,6 +97,8 @@ Installed build: **MacroVaultPro 1.0.3.96**, stamp `[2026-11-29aq]`. **One Butto
 - [ ] Change the built macro in the native macro window. Build again and verify the edited macro is preserved.
 - [ ] Type in Editor, click New, and verify the draft survives the first click. Repeat New and confirm it clears. Repeat with Duplicate and a Library template.
 - [ ] Build a sequence, change a step, and confirm the gold button offers Rebuild macro. Rebuild and verify pickup works in the same slot.
+- [ ] Click **Pick up** and verify that the action grid opens with the built macro selected. Click a second saved icon and check that the selection changes while the cursor stays empty. Drag the built icon onto an empty action-bar slot and verify the correct macro lands there. Restore the slot after testing.
+- [ ] Reopen the action grid and change the Maker draft. Confirm the grid closes and **Rebuild macro** becomes the primary action.
 
 ## Editor, search, and pickup
 

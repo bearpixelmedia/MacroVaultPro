@@ -54,6 +54,8 @@ local function region(kind, name, parent)
   function r:Hide() r.shown = false end
   function r:SetScript(key, fn) r.scripts[key] = fn end
   function r:RegisterForClicks(...) r.clickButtons = { ... } end
+  function r:RegisterForDrag(...) r.dragButtons = { ... } end
+  function r:SetEnabled(enabled) r.enabled = enabled end
   function r:SetHitRectInsets(...) r.hitInsets = { ... } end
   function r:GetScript(key) return r.scripts[key] end
   function r:HookScript(key, fn)
@@ -1332,7 +1334,70 @@ do
     UI.makerPrimary:GetLabel() == "Pick up" and UI.makerAction == "pickup")
   check("Maker exposes the verified saved output", UI.makerViewOutput:IsShown())
   local oldList = MV.GetMacros
-  MV.GetMacros = function() return { built } end
+  local oldCursor, oldPickup = GetCursorInfo, PickupMacro
+  local saved = { [built.index] = built }
+  for i = 20, 37 do
+    saved[i] = { index = i, name = "Saved " .. i, body = "/cast Fireball", icon = 135812, scope = "account" }
+  end
+  MV.GetMacro = function(_, index) return saved[index] or oldMacro(MV, index) end
+  MV.GetMacros = function()
+    local macros = {}
+    for i = 19, 37 do macros[#macros + 1] = saved[i] end
+    for _, macro in ipairs(oldList(MV)) do macros[#macros + 1] = macro end
+    return macros
+  end
+  local picked, cursor = nil, nil
+  PickupMacro = function(index) picked, cursor = index, "macro"; return true end
+  GetCursorInfo = function() return cursor, picked end
+  UI.makerPrimary.scripts.OnClick()
+  local grid = assert(UI.makerPickupGrid, UI.status:GetText())
+  check("Pick up opens an action grid with the verified output's icon selected",
+    grid and grid:IsShown() and grid.selected == built and not picked and #grid.macros == 20
+      and grid.slots[1].icon:GetTexture() == built.icon and grid.selectionLabel:GetText() == built.name)
+  check("pickup icons have square click and drag targets and use a six-column grid",
+    grid.slots[1].width == grid.slots[1].height and grid.slots[1].dragButtons[1] == "LeftButton"
+      and grid.slots[7].points[1].x == grid.slots[1].points[1].x
+      and grid.slots[7].points[1].y < grid.slots[1].points[1].y)
+  grid.next.scripts.OnClick()
+  check("the last pickup page displays just the remaining two macros",
+    grid.pageLabel:GetText() == "2 / 2" and grid.slots[2]:IsShown() and not grid.slots[3]:IsShown()
+      and grid.previous.enabled and not grid.next.enabled)
+  grid.previous.scripts.OnClick()
+  local slot = grid.slots[2]
+  slot.scripts.OnMouseDown(slot, "LeftButton")
+  slot.scripts.OnClick(slot)
+  check("clicking a pickup icon changes selection without putting anything on the cursor",
+    grid.selected == saved[20] and grid.selectionLabel:GetText() == saved[20].name and not picked)
+  slot.scripts.OnMouseDown(slot, "LeftButton")
+  saved[20] = { index = 20, name = "Renamed", body = "/cast Fireball", icon = 135812, scope = "account" }
+  UI:RefreshMaker()
+  slot.scripts.OnDragStart(slot)
+  check("a refreshed pickup tile refuses a drag started before its macro was renamed",
+    not picked and grid:IsShown() and grid.selected == built and slot.macro == saved[20])
+  cursor = "item"
+  slot.scripts.OnDragStart(slot)
+  check("pickup grid does not overwrite an occupied WoW cursor", not picked and grid:IsShown())
+  cursor = nil
+  slot.scripts.OnDragStart(slot)
+  check("dragging a saved icon picks up that native macro and shows the cursor banner",
+    picked == 20 and not grid:IsShown() and not UI.frame:IsShown()
+      and UI.pickupHint:IsShown() and UI.pickupHint.title:GetText() == "Renamed on your cursor")
+  UI.pickupHint:Hide()
+  UI.frame:Show()
+  picked, cursor = nil, nil
+  UI.makerPrimary.scripts.OnClick()
+  check("reopening the grid returns to the newly built icon", grid:IsShown() and grid.selected == built)
+  UI:SwitchTab("macros")
+  check("leaving Maker closes its pickup grid", not grid:IsShown())
+  UI:SwitchTab("maker")
+  UI.makerPrimary.scripts.OnClick()
+  MV:SetMakerStepTarget(1, "mouseover")
+  grid.slots[1].scripts.OnDragStart(grid.slots[1])
+  check("changing the draft before dragging closes the pickup grid and requires a rebuild",
+    not picked and not grid:IsShown() and UI.makerPrimary:GetLabel() == "Rebuild macro")
+  MV:SetMakerStepTarget(1, "clear")
+  UI:RefreshMaker()
+  GetCursorInfo, PickupMacro = oldCursor, oldPickup
   UI.makerViewOutput.scripts.OnClick()
   check("Maker opens the exact saved output in My macros",
     UI.activeTab == "macros" and UI.selectedMacroIndex == built.index)

@@ -17,6 +17,10 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.97
+
+- Maker's Pick up button opens an action grid with the built macro selected and other saved macros available. Click an icon to select it, or drag it directly to your action bar.
+
 ## 1.0.3.96
 
 - Drag a bag item into Maker to add a reusable item node with its icon and item ID. Select the node to set its target and conditions.

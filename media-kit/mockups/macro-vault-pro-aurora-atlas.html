@@ -166,10 +166,18 @@
   #mvp-aurora-atlas .mvp-toolgrid .mvp-row {min-height:58px}
   #mvp-aurora-atlas .mvp-toolgrid .mvp-icon {background:none;border-color:transparent;color:var(--gold)}
 
-  #mvp-aurora-atlas .mvp-footer {min-height:52px;border-top:1px solid var(--rule);background:var(--footer);padding:9px var(--pad);display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+  #mvp-aurora-atlas .mvp-footer {position:relative;min-height:52px;border-top:1px solid var(--rule);background:var(--footer);padding:9px var(--pad);display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
   #mvp-aurora-atlas .mvp-status {color:var(--ok);font-size:12px;flex:1 1 220px}
   #mvp-aurora-atlas .mvp-tip {background:var(--control);padding:8px 9px;border-left:3px solid var(--accent-line);color:var(--muted);font-size:12px}
   #mvp-aurora-atlas .mvp-pickup {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:var(--control);border-bottom:1px solid var(--rule);padding:9px var(--pad)}
+  #mvp-aurora-atlas .mvp-pickup-grid {position:absolute;z-index:2;bottom:calc(100% + 8px);right:var(--pad);width:min(344px,calc(100% - 2 * var(--pad)));padding:12px 14px;background:var(--side);border:1px solid var(--window-border);box-shadow:0 8px 20px #0008}
+  #mvp-aurora-atlas .mvp-pickup-grid .mvp-grid {gap:8px}
+  #mvp-aurora-atlas .mvp-pickup-grid .mvp-slot {border-radius:2px;cursor:grab}
+  #mvp-aurora-atlas .mvp-pickup-grid .mvp-slot .mvp-icon {width:100%;height:100%;border-radius:1px;pointer-events:none}
+  #mvp-aurora-atlas .mvp-pickup-grid .mvp-slot[aria-pressed="true"],#mvp-aurora-atlas .mvp-pickup-grid .mvp-slot[aria-pressed="true"] .mvp-icon {border-color:var(--accent-line)}
+  #mvp-aurora-atlas .mvp-action-preview {padding:8px var(--pad);border-top:1px solid var(--rule);background:var(--well)}
+  #mvp-aurora-atlas .mvp-action-preview .mvp-grid {max-width:280px}
+  #mvp-aurora-atlas .mvp-action-preview .mvp-over {border-color:var(--accent-line);background:var(--lit)}
   #mvp-aurora-atlas.mvp-compact {--pad:13px}
   #mvp-aurora-atlas.mvp-compact .mvp-stack {gap:7px}
   #mvp-aurora-atlas.mvp-compact .mvp-row {padding-block:4px}
@@ -264,7 +272,7 @@
   const state = {tab:'Maker', steps:[stage(2,'',['harm','nodead']), stage(3,'mouseover',['harm','nodead'])], selected:1,
     preset:0, scope:'Account', macro:2, lesson:3, sheetMacro:null, undoSheet:null, skip:false,
     edited:templates[0].body, editorName:templates[0].name, draftDirty:false, tool:'', carry:null, density:false, sourceTab:'Spells',
-    accountSaved:{}, characterSaved:{0:121}, filters:{}, built:null, insert:null, rack:[]};
+    accountSaved:{}, characterSaved:{0:121}, filters:{}, built:null, insert:null, rack:[], pickupMacro:null, actionBar:Array(6).fill(null)};
   const labels = {harm:'Hostile',nodead:'Alive',help:'Friendly',exists:'Exists',combat:'In combat',nomod:'No mod','mod:shift':'Shift','mod:ctrl':'Ctrl','mod:alt':'Alt'};
   const targets = [['','Current'],['mouseover','Mouseover'],['focus','Focus'],['player','Self'],['cursor','Cursor'],['none','None']];
   const syntax = [['/cast','Cast a spell','icon-skill'],['[@mouseover]','Unit target','icon-interact'],['harm','Hostile unit','cross'],['nodead','Living unit','circle'],['/p','Party chat','icon-group'],['/run','Lua expression','icon-note']];
@@ -304,9 +312,11 @@
   function viewMaker() {
     const current = state.steps[state.selected];
     const changed = composed() !== state.built;
+    if (changed) state.pickupMacro = null;
     footer.innerHTML = status(changed ? 'Draft changed. Rebuild to update slot 122.' : 'Built in slot 122. Ready to pick up.',
       btn('View saved macro','open-built',false,'layers')+btn('Share','maker-share',false,'link')+
-      btn(changed?'Rebuild macro':'Pick up',changed?'build':'pick:2',true,changed?'icon-craft':'icon-use'));
+      btn(changed?'Rebuild macro':'Pick up',changed?'build':'pickup-grid',true,changed?'icon-craft':'icon-use')) +
+      (state.pickupMacro===null?'':viewPickupGrid());
     const palette = state.sourceTab==='Spells' ? spells.map((item,i)=>[item,`spell:${i}`]) :
       state.sourceTab==='Macros' ? templates.map((item,i)=>[item,`template:${i}`]) : [[{name:'Range opener',type:'Saved block · 2 steps',art:'shot'},'block:0']];
     const nodes = state.steps.map((step,i)=>`${gap(i)}<button type="button" class="mvp-node cursor-interaction" aria-pressed="${state.selected===i}" data-act="select:${i}">${art(step.art,'move:'+i)}<span class="mvp-label"><strong>${escaped(step.name)}</strong><small>${step.raw?'Saved macro':(step.target ? targets.find(pair=>pair[0]===step.target)?.[1] : 'Current target')}</small></span></button>`).join('');
@@ -324,6 +334,19 @@
         '<p class="mvp-tip">Saved macro steps carry their own conditions.</p>'}
         <div class="mvp-line mvp-split mvp-divider"><h3>Macro preview</h3><span class="mvp-counter">${composed().length} / 255</span></div>${code(composed())}</aside>
       </div>`;
+  }
+
+  function viewPickupGrid() {
+    return `<section class="mvp-pickup-grid mvp-stack" role="dialog" aria-labelledby="mvp-pickup-title">
+      <div class="mvp-line mvp-split"><h2 id="mvp-pickup-title">Action bar pickup</h2>
+      <button class="mvp-btn" type="button" data-act="close-pickup-grid" aria-label="Close pickup grid">${glyph('close')}</button></div>
+      <small>Select a macro, then drag its icon to your action bar.</small>
+      <div class="mvp-grid">${[2,...book.keys()].filter((index,position)=>position===0||index!==2).map(index=>{
+        const macro=book[index];
+        return `<button class="mvp-slot" type="button" title="${escaped(macro.name)}" aria-label="${escaped(macro.name)}" aria-pressed="${state.pickupMacro===index}" data-act="pickup-macro:${index}" draggable="true" data-drag="bar:${index}">${art(macro.art)}</button>`;
+      }).join('')}</div>
+      <strong>${escaped(book[state.pickupMacro].name)}</strong>
+    </section>`;
   }
 
   function viewLibrary() {
@@ -394,11 +417,16 @@
 
   const views = {'Welcome':viewWelcome,'My macros':viewMacros,Maker:viewMaker,Library:viewLibrary,Editor:viewEditor,Sheet:viewSheet,Tools:viewTools,Skills:viewSkills};
   const pickup = () => state.carry ? `<div class="mvp-pickup" role="status"><div class="mvp-line">${art(state.carry.art)}<strong>${escaped(state.carry.name)} on your cursor</strong><small>Click an empty action-bar slot.</small></div>${btn('Cancel pickup','cancel-pickup',false,'close')}</div>` : '';
+  const actionBar = () => `<div class="mvp-action-preview" aria-label="Action bar preview"><div class="mvp-grid">${state.actionBar.map((macro,index)=>
+    `<div class="mvp-slot" data-bar-slot="${index}" aria-label="Action bar slot ${index + 1}${macro===null?'':', '+escaped(book[macro].name)}"><small>${index + 1}</small>${macro===null?'':art(book[macro].art)}</div>`).join('')}</div></div>`;
   function render() {
     root.classList.toggle('mvp-compact',state.density);
     nav.innerHTML = tabs.map(([label,icon])=>`<button class="mvp-tab cursor-interaction" type="button" data-act="tab:${label}" ${state.tab===label?'aria-current="page"':''}>${glyph(icon)}${label}</button>`).join('');
     content.innerHTML = pickup()+views[state.tab]();
-
+    root.querySelector('.mvp-action-preview')?.remove();
+    if (state.tab==='Maker' && (state.pickupMacro!==null || state.actionBar.some(macro=>macro!==null))) {
+      footer.insertAdjacentHTML('afterend',actionBar());
+    }
   }
 
   function addStep(kind,index,position=state.steps.length) {
@@ -446,7 +474,7 @@
     const value = colon<0?'':action.slice(colon+1);
     const index = Number(value);
     switch (verb) {
-      case 'tab': state.tab=value; state.tool=''; break;
+      case 'tab': state.tab=value; state.tool=''; state.pickupMacro=null; break;
       case 'source': state.sourceTab=value; break;
       case 'gap': state.insert=state.insert===index?null:index; break;
       case 'spell': case 'template': case 'block': addStep(verb,index,state.insert ?? state.steps.length); break;
@@ -461,8 +489,11 @@
         break;
       }
       case 'build': state.built=composed(); break;
-      case 'maker-share': state.tool=state.tool==='Share'?'':'Share'; break;
-      case 'open-built': state.macro=2; state.tab='My macros'; break;
+      case 'maker-share': state.tool=state.tool==='Share'?'':'Share'; state.pickupMacro=null; break;
+      case 'open-built': state.macro=2; state.tab='My macros'; state.pickupMacro=null; break;
+      case 'pickup-grid': state.pickupMacro=state.pickupMacro===null?2:null; break;
+      case 'pickup-macro': state.pickupMacro=index; break;
+      case 'close-pickup-grid': state.pickupMacro=null; break;
       case 'preset': state.preset=index; break;
       case 'scope': state.scope=value; break;
       case 'reuse': state.scope=state.scope==='Account'?'Character':'Account'; break;
@@ -536,7 +567,11 @@
     dragged=source.dataset.drag;
     event.dataTransfer.setData('text/plain',dragged);
   });
-  const dropTarget = event => event.target.closest(dragged?.startsWith('sheet:') ? '[data-slot]' : dragged?.startsWith('syntax:') ? '[data-rack]' : '[data-gap]');
+  const dropTarget = event => {
+    const kind = dragged?.split(':')[0];
+    const selector = {bar:'[data-bar-slot]',sheet:'[data-slot]',syntax:'[data-rack]'}[kind] || '[data-gap]';
+    return event.target.closest(selector);
+  };
   root.addEventListener('dragover',event=>{
     const target=dragged&&dropTarget(event);
     if (!target) return;
@@ -553,7 +588,10 @@
     if (!target) return;
     event.preventDefault();
     const [kind,index]=dragged.split(':');
-    if (kind==='sheet') placeSheet(Number(target.dataset.slot),Number(index));
+    if (kind==='bar') {
+      state.actionBar[Number(target.dataset.barSlot)] = Number(index);
+      state.pickupMacro = null;
+    } else if (kind==='sheet') placeSheet(Number(target.dataset.slot),Number(index));
     else if (kind==='syntax') state.rack.push(syntax[Number(index)][0]);
     else addStep(kind,Number(index),Number(target.dataset.gap));
     dragged=null;

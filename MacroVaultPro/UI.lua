@@ -69,7 +69,7 @@ local TAB_STEPS = {
 	maker = {
 		{ "Add steps", "Click a + to insert at that point, or drag a source icon onto a gap." },
 		{ "Review the sequence", "Click a spell to set or drag targets and conditions. Drag steps to reorder." },
-		{ "Build and place", "Name your macro, then build it and pick it up." },
+		{ "Build and place", "Build the macro, click Pick up, and drag its icon to your action bar." },
 	},
 	library = {
 		{ "Find a template", "My class shows your presets. Click a class in Class packs to browse another." },
@@ -741,6 +741,7 @@ function UI:Build()
 		if self.makerCondPopup then self.makerCondPopup:Hide() end
 		if self.makerShare then self.makerShare:Hide() end
 		if self.makerBlockDialog then self.makerBlockDialog:Hide() end
+		if self.makerPickupGrid then self.makerPickupGrid:Hide() end
 		self.makerCondStep = nil
 	end)
 
@@ -1411,6 +1412,7 @@ function UI:SwitchTab(id)
 		if self.makerCondPopup then self.makerCondPopup:Hide() end
 		if self.makerShare then self.makerShare:Hide() end
 		if self.makerBlockDialog then self.makerBlockDialog:Hide() end
+		if self.makerPickupGrid then self.makerPickupGrid:Hide() end
 		self.makerCondStep = nil
 	end
 
@@ -3961,7 +3963,7 @@ end
 -- The sequence is not a new kind of macro - the client cannot run one macro from
 -- inside another. It is copied into a single body in order, which is why the tab
 -- shows the exact text and the character count while it is being built, and why
--- "Pick up built" hands over the last built macro.
+-- Pick up opens a grid of macros that can be dragged to a WoW action bar.
 -------------------------------------------------------------------------------
 
 local MAKER_ICON_SIZE  = 24
@@ -4314,7 +4316,7 @@ function UI:BuildMakerPanel(panel)
 	undoBlock:Hide()
 	self.makerBlockUndo = undoBlock
 	local build = ui:MakeButton(footer, "Build macro", 186, function()
-		if ui.makerAction == "pickup" then ui:MakerRun("pickup", ui.PickupMaker)
+		if ui.makerAction == "pickup" then ui:MakerRun("open pickup grid", ui.OpenMakerPickupGrid)
 		elseif ui.makerAction == "review" then ui:MakerRun("review", ui.ReviewMakerProblem)
 		elseif ui.makerAction == "insert" then ui:MakerRun("pick first step", ui.SelectMakerInsertion, 1)
 		else ui:MakerRun("build", ui.BuildMaker) end
@@ -5513,7 +5515,7 @@ function UI:RefreshMakerAction(maker, body, problems)
 		hint, color = "Add a spell, saved macro, or block to start the tree.", MUTED
 	elseif not self:MakerPickupProblem(maker, body, problems) then
 		self.makerAction, label = "pickup", "Pick up"
-		hint, color = "Built and ready. Pick up to place this macro on your bar.", MINT
+		hint, color = "Built and ready. Open Pick up to drag this macro to your bar.", MINT
 	else
 		local rebuild = saved and current.scope == maker.scope
 		self.makerAction, label = "build", rebuild and "Rebuild macro" or "Build macro"
@@ -5524,6 +5526,13 @@ function UI:RefreshMakerAction(maker, body, problems)
 	self.makerPrimary:SetLabel(label)
 	self.makerReadiness:SetText(hint)
 	self.makerReadiness:SetTextColor(color[1], color[2], color[3])
+	if self.makerPickupGrid and self.makerPickupGrid:IsShown() then
+		if self.makerAction == "pickup" then
+			self:RefreshMakerPickupGrid(current)
+		else
+			self.makerPickupGrid:Hide()
+		end
+	end
 	if GameTooltip.IsOwned and GameTooltip:IsOwned(self.makerPrimary) then
 		self.makerPrimary:GetScript("OnEnter")(self.makerPrimary)
 	end
@@ -5560,7 +5569,7 @@ function UI:BuildMaker()
 	self.selectedMacroIndex = index
 	self:RefreshMaker()
 	self:RefreshMacros()
-	self:SetStatus(("Built '%s' in slot %d - %d characters. Click Pick up to place it on your bar."):format(
+	self:SetStatus(("Built '%s' in slot %d - %d characters. Open Pick up to drag its icon to your bar."):format(
 		macro and macro.name or "macro", index, #((macro and macro.body) or "")), false, "success")
 end
 
@@ -5575,22 +5584,192 @@ function UI:MakerPickupProblem(maker, body, problems)
 	end
 end
 
-function UI:PickupMaker()
+local PICKUP_COLUMNS, PICKUP_ROWS, PICKUP_TILE, PICKUP_GAP = 6, 3, 46, 8
+
+function UI:BuildMakerPickupGrid()
+	local frame = CreateFrame("Frame", "MacroVaultProPickupGrid", self.frame)
+	frame:SetSize(344, 282)
+	frame:SetPoint("BOTTOMRIGHT", self.makerPrimary, "TOPRIGHT", 0, 8)
+	frame:SetFrameStrata("DIALOG")
+	frame:SetClampedToScreen(true)
+	frame:EnableMouse(true)
+	frame:Hide()
+	StylePane(frame, "sidebar")
+	tinsert(UISpecialFrames, "MacroVaultProPickupGrid")
+	Section(frame, "Action bar pickup")
+
+	local close = self:MakeButton(frame, "Close", 24, function() frame:Hide() end)
+	close:SetPoint("TOPRIGHT", -10, -8)
+	AttachTooltip(close, "Close", {}, "ANCHOR_LEFT")
+
+	local hint = Text(frame, 14, MUTED)
+	hint:SetPoint("TOPLEFT", 14, -45)
+	hint:SetPoint("RIGHT", -14, 0)
+	hint:SetText("Select a macro, then drag its icon to your action bar.")
+
+	frame.slots = {}
+	for position = 1, PICKUP_COLUMNS * PICKUP_ROWS do
+		local slot = SkillNode(frame, PICKUP_TILE, 134400)
+		local column = (position - 1) % PICKUP_COLUMNS
+		local row = math.floor((position - 1) / PICKUP_COLUMNS)
+		slot:SetPoint("TOPLEFT", 14 + column * (PICKUP_TILE + PICKUP_GAP), -73 - row * (PICKUP_TILE + PICKUP_GAP))
+		slot:RegisterForClicks("LeftButtonUp")
+		slot:RegisterForDrag("LeftButton")
+		slot:SetScript("OnMouseDown", function(button, mouseButton)
+			if mouseButton == "LeftButton" then button.pressedMacro = button.macro end
+		end)
+		slot:SetScript("OnClick", function(button)
+			local macro = button.pressedMacro or button.macro
+			button.pressedMacro = nil
+			if macro and sameMacro(macro, button.macro) then
+				self:SelectMakerPickupMacro(button.macro)
+				self:Feedback("select")
+			end
+		end)
+		slot:SetScript("OnDragStart", function(button)
+			local macro = button.pressedMacro or button.macro
+			button.pressedMacro = nil
+			if frame:IsShown() and macro then
+				self:MakerRun("drag to action bar", self.DragMakerPickupMacro, macro)
+			end
+		end)
+		slot:SetScript("OnEnter", function(button)
+			local macro = button.macro
+			if not macro then return end
+			GameTooltip:SetOwner(button, "ANCHOR_LEFT")
+			GameTooltip:SetText(macro.name, 1, 1, 1)
+			GameTooltip:AddLine(macro.scope == "char" and "Character macro" or "Account macro", 0.82, 0.82, 0.88)
+			GameTooltip:AddLine("Click to select. Drag to an action bar.", 0.72, 0.70, 0.80)
+			GameTooltip:Show()
+		end)
+		slot:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		frame.slots[position] = slot
+	end
+
+	frame.selectionLabel = Text(frame, 14, TEXT)
+	frame.selectionLabel:SetPoint("BOTTOMLEFT", 14, 18)
+	frame.selectionLabel:SetPoint("RIGHT", -131, 0)
+	frame.selectionLabel:SetWordWrap(false)
+	frame.previous = self:MakeButton(frame, "Previous", 24, function() self:SetMakerPickupPage(frame.page - 1) end)
+	frame.previous:SetPoint("BOTTOMRIGHT", -90, 12)
+	AttachTooltip(frame.previous, "Previous page", {}, "ANCHOR_LEFT")
+	frame.next = self:MakeButton(frame, "Next", 24, function() self:SetMakerPickupPage(frame.page + 1) end)
+	frame.next:SetPoint("BOTTOMRIGHT", -14, 12)
+	AttachTooltip(frame.next, "Next page", {}, "ANCHOR_LEFT")
+	frame.pageLabel = Text(frame, 13, MUTED, "CENTER")
+	frame.pageLabel:SetPoint("LEFT", frame.previous, "RIGHT", 1, 0)
+	frame.pageLabel:SetPoint("RIGHT", frame.next, "LEFT", -1, 0)
+	frame:SetScript("OnHide", function()
+		for _, slot in ipairs(frame.slots) do slot.pressedMacro = nil end
+		GameTooltip:Hide()
+	end)
+	self.makerPickupGrid = frame
+	return frame
+end
+
+function UI:SelectMakerPickupMacro(macro)
+	local frame = self.makerPickupGrid
+	frame.selected = macro
+	frame.selectionLabel:SetText(macro and macro.name or "")
+	for _, slot in ipairs(frame.slots) do
+		local selected = macro and slot.macro == macro
+		SetBorderColor(slot, unpack(selected and C.accentLine or C.border))
+		slot.iconRing:SetBorderColor(unpack(selected and C.accent or Skin.actionBorder))
+	end
+end
+
+function UI:SetMakerPickupPage(page)
+	local frame = self.makerPickupGrid
+	local count = #frame.slots
+	local pages = math.max(1, math.ceil(#frame.macros / count))
+	frame.page = math.max(1, math.min(page, pages))
+	local offset = (frame.page - 1) * count
+	local rows = math.ceil(math.min(count, #frame.macros - offset) / PICKUP_COLUMNS)
+	frame:SetHeight(174 + (rows - 1) * (PICKUP_TILE + PICKUP_GAP))
+	frame.pageLabel:SetText(("%d / %d"):format(frame.page, pages))
+	showIf(frame.pageLabel, pages > 1)
+	showIf(frame.previous, pages > 1)
+	showIf(frame.next, pages > 1)
+	frame.previous:SetEnabled(frame.page > 1)
+	frame.next:SetEnabled(frame.page < pages)
+	frame.previous:SetAlpha(frame.page > 1 and 1 or 0.45)
+	frame.next:SetAlpha(frame.page < pages and 1 or 0.45)
+
+	local selected
+	for position, slot in ipairs(frame.slots) do
+		local macro = frame.macros[offset + position]
+		slot.macro = macro
+		showIf(slot, macro ~= nil)
+		if macro then
+			Skin.SetIcon(slot.icon, macro.icon or 134400)
+			if sameMacro(frame.selected, macro) and frame.selected.index == macro.index then
+				selected = macro
+			end
+		end
+	end
+	self:SelectMakerPickupMacro(selected or frame.slots[1].macro)
+end
+
+function UI:RefreshMakerPickupGrid(built)
+	local frame = self.makerPickupGrid
+	local macros = { built }
+	for _, macro in ipairs(MV:GetMacros()) do
+		if macro.index ~= built.index then macros[#macros + 1] = macro end
+	end
+	frame.macros = macros
+	self:SetMakerPickupPage(frame.page or 1)
+end
+
+function UI:OpenMakerPickupGrid()
 	local maker = MV:GetMaker()
 	local body, problems = MV:ComposeMaker(maker)
 	local problem = self:MakerPickupProblem(maker, body, problems)
 	if problem then
+		self:RefreshMaker()
+		self:SetStatus(problem, true, "blocked")
+		return
+	end
+	local frame = self.makerPickupGrid or self:BuildMakerPickupGrid()
+	if frame:IsShown() then
+		frame:Hide()
+		return
+	end
+	if self.makerShare then self.makerShare:Hide() end
+	if self.makerBlockDialog then self.makerBlockDialog:Hide() end
+	frame.page, frame.selected = 1, nil
+	self:RefreshMakerPickupGrid(MV:GetMacro(maker.macroIndex))
+	GameTooltip:Hide()
+	frame:Show()
+end
+
+function UI:DragMakerPickupMacro(macro)
+	if self:CursorHoldsSomething() then
+		self:SetStatus("Place or clear what is on your cursor first.", true, "blocked")
+		return
+	end
+	local maker = MV:GetMaker()
+	local body, problems = MV:ComposeMaker(maker)
+	local problem = self:MakerPickupProblem(maker, body, problems)
+	if problem then
+		self:RefreshMaker()
 		self:SetStatus(problem, true, "blocked")
 		return
 	end
 
-	local ok, pickupError = MV:Pickup(maker.macroIndex)
+	local current = MV:GetMacro(macro.index)
+	if not sameMacro(macro, current) then
+		self:RefreshMaker()
+		self:SetStatus("That macro changed. Select its current icon before dragging.", true, "blocked")
+		return
+	end
+	local ok, pickupError = MV:Pickup(current.index)
 	if not ok then
-		self:SetStatus(pickupError or "Could not pick up the built macro.", true)
+		self:SetStatus(pickupError or "Could not pick up that macro.", true, "blocked")
 		return
 	end
 
-	self:FinishMacroPickup(MV:GetMacro(maker.macroIndex))
+	self.makerPickupGrid:Hide()
+	self:FinishMacroPickup(current)
 end
 
 function UI:ClearMaker()
@@ -5683,6 +5862,7 @@ function UI:OpenMakerBlockDialog(block)
 	end
 
 	local frame = self:BuildMakerBlockDialog()
+	if self.makerPickupGrid then self.makerPickupGrid:Hide() end
 	frame.removing = block
 	frame.title:SetText(block and "Remove block?" or "Save block")
 	frame.hint:SetText(block and ('Remove "%s" from Saved blocks? Steps already in the tree are kept.'):format(block.name)
@@ -5790,6 +5970,7 @@ function UI:BuildMakerShare()
 end
 
 function UI:ShareMaker()
+	if self.makerPickupGrid then self.makerPickupGrid:Hide() end
 	local frame = self:BuildMakerShare()
 	self:ResetMakerShareLoad()
 	local maker = MV:GetMaker()
