@@ -17,6 +17,14 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.99
+
+- Maker keeps the pickup icon available through mouse release so the action bar can receive the drop. If the macro stays on your cursor, the pickup banner names it.
+
+## 1.0.3.98
+
+- Maker's pickup grid appears above the macro preview and Conditions panel so the icons stay visible and draggable.
+
 ## 1.0.3.97
 
 - Maker's Pick up button opens an action grid with the built macro selected and other saved macros available. Click an icon to select it, or drag it directly to your action bar.

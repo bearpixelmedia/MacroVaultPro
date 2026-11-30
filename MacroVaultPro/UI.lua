@@ -5590,7 +5590,8 @@ function UI:BuildMakerPickupGrid()
 	local frame = CreateFrame("Frame", "MacroVaultProPickupGrid", self.frame)
 	frame:SetSize(344, 282)
 	frame:SetPoint("BOTTOMRIGHT", self.makerPrimary, "TOPRIGHT", 0, 8)
-	frame:SetFrameStrata("DIALOG")
+	-- Maker's window is already DIALOG, with nested inspector frames above its base level.
+	frame:SetFrameStrata("FULLSCREEN_DIALOG")
 	frame:SetClampedToScreen(true)
 	frame:EnableMouse(true)
 	frame:Hide()
@@ -5605,7 +5606,7 @@ function UI:BuildMakerPickupGrid()
 	local hint = Text(frame, 14, MUTED)
 	hint:SetPoint("TOPLEFT", 14, -45)
 	hint:SetPoint("RIGHT", -14, 0)
-	hint:SetText("Select a macro, then drag its icon to your action bar.")
+	hint:SetText("Select an icon, then drag it to your bar.")
 
 	frame.slots = {}
 	for position = 1, PICKUP_COLUMNS * PICKUP_ROWS do
@@ -5630,7 +5631,21 @@ function UI:BuildMakerPickupGrid()
 			local macro = button.pressedMacro or button.macro
 			button.pressedMacro = nil
 			if frame:IsShown() and macro then
-				self:MakerRun("drag to action bar", self.DragMakerPickupMacro, macro)
+				self:MakerRun("start pickup drag", function(ui)
+					button.dragMacro = ui:DragMakerPickupMacro(macro)
+				end)
+			end
+		end)
+		slot:SetScript("OnDragStop", function(button)
+			local macro = button.dragMacro
+			button.dragMacro = nil
+			if macro then
+				local function finish()
+					frame:Hide()
+					self:MakerRun("finish pickup drag", self.FinishMacroPickup, macro)
+				end
+				-- The bar receives the release before Maker closes its drag source.
+				if C_Timer and C_Timer.After then C_Timer.After(0, finish) else finish() end
 			end
 		end)
 		slot:SetScript("OnEnter", function(button)
@@ -5660,7 +5675,9 @@ function UI:BuildMakerPickupGrid()
 	frame.pageLabel:SetPoint("LEFT", frame.previous, "RIGHT", 1, 0)
 	frame.pageLabel:SetPoint("RIGHT", frame.next, "LEFT", -1, 0)
 	frame:SetScript("OnHide", function()
-		for _, slot in ipairs(frame.slots) do slot.pressedMacro = nil end
+		for _, slot in ipairs(frame.slots) do
+			slot.pressedMacro, slot.dragMacro = nil, nil
+		end
 		GameTooltip:Hide()
 	end)
 	self.makerPickupGrid = frame
@@ -5768,8 +5785,8 @@ function UI:DragMakerPickupMacro(macro)
 		return
 	end
 
-	self.makerPickupGrid:Hide()
-	self:FinishMacroPickup(current)
+	GameTooltip:Hide()
+	return current
 end
 
 function UI:ClearMaker()

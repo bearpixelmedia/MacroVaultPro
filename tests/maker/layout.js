@@ -90,6 +90,7 @@ local function region(kind, name, parent)
   function r:SetVerticalScroll(offset) r.scrollOffset = offset end
   function r:GetFrameLevel() return r.frameLevel or 1 end
   function r:SetFrameLevel(level) r.frameLevel = level end
+  function r:SetFrameStrata(strata) r.frameStrata = strata end
   -- Methods the stubs do not spell out fall back to a no-op, the way the
   -- client's frames still answer every Set/Get. A lowercase name is data,
   -- not a method: a frame asked for a field it never set has to see nil,
@@ -1349,11 +1350,14 @@ do
   local picked, cursor = nil, nil
   PickupMacro = function(index) picked, cursor = index, "macro"; return true end
   GetCursorInfo = function() return cursor, picked end
+  UI.frame:Show()
   UI.makerPrimary.scripts.OnClick()
   local grid = assert(UI.makerPickupGrid, UI.status:GetText())
   check("Pick up opens an action grid with the verified output's icon selected",
     grid and grid:IsShown() and grid.selected == built and not picked and #grid.macros == 20
       and grid.slots[1].icon:GetTexture() == built.icon and grid.selectionLabel:GetText() == built.name)
+  check("the pickup grid is above the Maker inspector",
+    UI.frame.frameStrata == "DIALOG" and grid.frameStrata == "FULLSCREEN_DIALOG")
   check("pickup icons have square click and drag targets and use a six-column grid",
     grid.slots[1].width == grid.slots[1].height and grid.slots[1].dragButtons[1] == "LeftButton"
       and grid.slots[7].points[1].x == grid.slots[1].points[1].x
@@ -1379,8 +1383,17 @@ do
   check("pickup grid does not overwrite an occupied WoW cursor", not picked and grid:IsShown())
   cursor = nil
   slot.scripts.OnDragStart(slot)
-  check("dragging a saved icon picks up that native macro and shows the cursor banner",
-    picked == 20 and not grid:IsShown() and not UI.frame:IsShown()
+  check("dragging a saved icon picks up that native macro and keeps its source visible through the drag",
+    picked == 20 and grid:IsShown() and UI.frame:IsShown() and slot.dragMacro == saved[20])
+  local oldTimer, settleDrag = C_Timer, nil
+  C_Timer = { After = function(delay, callback) if delay == 0 then settleDrag = callback end end }
+  slot.scripts.OnDragStop(slot)
+  check("the pickup grid remains visible until the drag release is processed",
+    settleDrag and grid:IsShown() and UI.frame:IsShown())
+  settleDrag()
+  C_Timer = oldTimer
+  check("an unplaced macro still shows the cursor banner after the drag ends",
+    not grid:IsShown() and not UI.frame:IsShown()
       and UI.pickupHint:IsShown() and UI.pickupHint.title:GetText() == "Renamed on your cursor")
   UI.pickupHint:Hide()
   UI.frame:Show()

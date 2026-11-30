@@ -340,7 +340,7 @@
     return `<section class="mvp-pickup-grid mvp-stack" role="dialog" aria-labelledby="mvp-pickup-title">
       <div class="mvp-line mvp-split"><h2 id="mvp-pickup-title">Action bar pickup</h2>
       <button class="mvp-btn" type="button" data-act="close-pickup-grid" aria-label="Close pickup grid">${glyph('close')}</button></div>
-      <small>Select a macro, then drag its icon to your action bar.</small>
+      <small>Select an icon, then drag it to your bar.</small>
       <div class="mvp-grid">${[2,...book.keys()].filter((index,position)=>position===0||index!==2).map(index=>{
         const macro=book[index];
         return `<button class="mvp-slot" type="button" title="${escaped(macro.name)}" aria-label="${escaped(macro.name)}" aria-pressed="${state.pickupMacro===index}" data-act="pickup-macro:${index}" draggable="true" data-drag="bar:${index}">${art(macro.art)}</button>`;
