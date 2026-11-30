@@ -232,7 +232,7 @@ if builtPanel and card then
   -- The share card: the status line is the one piece that sits between the box
   -- above it and the buttons below it.
   local share = UI:BuildMakerShare()
-  check("the share card is 430x250", share.width == 430 and share.height == 250,
+  check("the share card reserves room for import preview", share.width == 530 and share.height == 306,
     share.width .. "x" .. share.height)
 
   local status = UI.makerShareStatus
@@ -260,8 +260,8 @@ if builtPanel and card then
     end
   end
   table.sort(faces)
-  check("the share card's buttons read Close, Copy and Load",
-    table.concat(faces, ", ") == "Close, Copy, Load", table.concat(faces, ", "))
+  check("the share card offers separate new draft and replacement actions",
+    table.concat(faces, ", ") == "Clear, Close, Copy share, New draft, Replace current", table.concat(faces, ", "))
   check("the status line clears the buttons below it",
     statusPoint.y >= 8 + bottomButtonHeight + 8,
     statusPoint.y .. " vs buttons top " .. (8 + bottomButtonHeight))
@@ -366,13 +366,13 @@ if builtPanel and card then
     :format(#(UI.makerShareBox.text or ""))
   check("the Copy status names the character count, exactly",
     copyStatus == expectedCopy, copyStatus .. " (" .. #copyStatus .. " chars)")
-  check("the Load button is back to Load after Copy",
-    UI.makerShareLoad:GetLabel() == "Load", tostring(UI.makerShareLoad:GetLabel()))
+  check("the replacement button resets after Copy",
+    UI.makerShareLoad:GetLabel() == "Replace current", tostring(UI.makerShareLoad:GetLabel()))
 
   local hint
   for _, regionFrame in ipairs(REGIONS) do
     if regionFrame.parent == share and regionFrame.kind == "FontString"
-      and tostring(regionFrame.text or ""):sub(1, 6) == "Share:" then
+      and tostring(regionFrame.text or ""):find("Copy share selects", 1, true) == 1 then
       hint = regionFrame
     end
   end
@@ -513,7 +513,8 @@ if builtPanel and card then
 
   MV:AddMakerStep("macro", "Heal", 1, 1, "account")
   UI:MakerRemoveStep(1)
-  expectBar("removing a step names its position", "Removed step 1.")
+  expectBar("removing a step names its position and the Undo control",
+    "Removed step 1. Use Undo beside Drafts to restore it.")
 
   MV:AddMakerStep("macro", "Heal", 1, 1, "account")
   UI:ChooseMakerIcon(123)
@@ -791,7 +792,7 @@ do
   GetSpellBookItemName = function() return "Immolate" end
   UI:SwitchTab("library")
   check("Library opens the current class pack and presents learned spells first",
-    #UI.libraryList.items == 12 and UI.selectedLibrary.label == "MO Immolate"
+    #UI.libraryList.items == 13 and UI.selectedLibrary.label == "MO Immolate"
       and UI.libraryRequirements:GetText() == "Spells learned")
   local priorCreate, priorList, priorMacro = MV.CreateMacro, MV.GetMacros, MV.GetMacro
   local created, writes = nil, 0
@@ -860,7 +861,7 @@ do
   UI.dragConsumedClick = nil
   UI.libraryList.rows[1].scripts.OnClick()
   check("clicking a class row shows that class and its editable preview",
-    #UI.libraryList.items == 12 and UI.selectedLibrary.class == "Druid"
+    #UI.libraryList.items == 13 and UI.selectedLibrary.class == "Druid"
       and UI.libraryRequirements:GetText() == "Druid preset")
   UI.search:SetText("Feral tank")
   UI.search.scripts.OnTextChanged(UI.search)
@@ -868,7 +869,7 @@ do
   UI.search:SetText("")
   UI.search.scripts.OnTextChanged(UI.search)
   UI.libraryFilters.General.scripts.OnClick()
-  check("general macros are still available", #UI.libraryList.items == 26)
+  check("general macros include the added recipes", #UI.libraryList.items == 56)
   UnitClass = priorClass
   GetNumSpellTabs, GetSpellTabInfo, GetSpellBookItemName = priorSpellTabs, priorSpellTab, priorName
 end
@@ -1842,6 +1843,78 @@ do
   dialog.remove.scripts.OnClick()
   check("confirming removal switches back to the shared workbench",
     not dialog:IsShown() and MV:ActiveMakerDraft() == "" and #MV:ListMakerDrafts() == 1)
+end
+
+do
+  UI:Show("maker")
+  local original = MV:GetMaker()
+  UI:ShareMaker()
+  local text = table.concat({ "MVPSEQ1", "Practice", "priority", "none", "s:Fireball", "m:Missing" }, "|")
+  UI.makerShareBox:SetText(text)
+  UI.makerShareBox.scripts.OnTextChanged()
+  check("the import preview identifies the draft, mode, spell count, and unavailable macro",
+    UI.makerSharePreview:GetText():find("Practice", 1, true)
+    and UI.makerSharePreview:GetText():find("Priority", 1, true)
+    and UI.makerSharePreview:GetText():find("1 spell", 1, true)
+    and UI.makerShareMissing[1] == "Missing (any scope)" and UI.makerShareMissingButton:IsShown())
+  UI:LoadMakerShareDraft()
+  check("importing as a new draft opens it without replacing the shared steps",
+    MV:ActiveMakerDraft() == "practice import" and #MV:GetMaker().steps == 2
+    and original ~= MV:GetMaker() and not UI.makerShare:IsShown())
+  UI:OpenMakerStepActions(1)
+  check("a step menu explains the first-row move boundary",
+    UI.actionMenu.buttons[1].action.blocked == "This is the first step.")
+  MV:ToggleMakerStepCondition(1, "harm")
+  UI.actionMenu.buttons[3].scripts.OnClick()
+  check("duplicating from the menu retains the step's options",
+    #MV:GetMaker().steps == 3 and MV:MakerStepHasCondition(MV:GetMaker().steps[2], "harm"))
+  UI:MakerRemoveStep(2)
+  UI.makerUndoStep.scripts.OnClick()
+  check("the visible Undo control restores the removed conditioned step",
+    #MV:GetMaker().steps == 3 and MV:MakerStepHasCondition(MV:GetMaker().steps[2], "harm"))
+  MV:RemoveMakerDraft("practice import")
+  UI:RefreshMaker()
+
+  UI:OpenNavigation()
+  UI.navigation.input:SetText("grid")
+  UI.navigation.input.scripts.OnTextChanged()
+  check("navigation matches a task and enters its tab by keyboard",
+    UI.navigation.list.items[1].key == "sheet")
+  UI.navigation.input.scripts.OnEnterPressed()
+  check("navigation closes when a result opens", UI.activeTab == "sheet" and not UI.navigation:IsShown())
+  local beforeSheet, beforeUndo = UI:GetSheet(), UI.sheetUndo
+  UI.sheet = { [2] = { name = "ZZZ missing", scope = "char" }, [5] = { name = "AAA missing", scope = "char" } }
+  UI:OpenSheetLayoutActions()
+  UI.actionMenu.buttons[3].scripts.OnClick()
+  check("sorting preserves empty slots and Undo restores the order",
+    not UI:GetSheet()[1] and UI:GetSheet()[2].name == "AAA missing" and UI:UndoSheet()
+      and UI:GetSheet()[2].name == "ZZZ missing")
+  UI:OpenSheetLayoutActions()
+  UI.actionMenu.buttons[5].scripts.OnClick()
+  check("clearing missing entries first asks for a counted confirmation",
+    UI:SheetCount() == 2 and UI.actionMenu.buttons[1].action.label == "Clear 2 unavailable")
+  UI.actionMenu.buttons[1].scripts.OnClick()
+  check("confirming clears only the unavailable references and can be undone",
+    UI:SheetCount() == 0 and UI:UndoSheet() and UI:SheetCount() == 2)
+  UI.sheet, UI.sheetUndo = beforeSheet, beforeUndo
+  UI:SaveSheet()
+
+  UI:SwitchTab("macros")
+  UI:SetMacroFilter("account")
+  local correctScope = true
+  for _, macro in ipairs(UI.macroList.items) do correctScope = correctScope and macro.scope == "account" end
+  check("account filter shows only account macros", #UI.macroList.items > 0 and correctScope)
+  UI:SetMacroFilter("all")
+  UI:SwitchTab("editor")
+  local body = UI.editorBody
+  body.GetCursorPosition = body.GetCursorPosition or function() return 0 end
+  body:SetText("/cast Fireball  ")
+  UI:OpenEditorTextActions()
+  UI.actionMenu.buttons[5].scripts.OnClick()
+  check("Editor removes trailing spaces while retaining the command", body:GetText() == "/cast Fireball")
+  UI:OpenEditorTextActions()
+  UI.actionMenu.buttons[7].scripts.OnClick()
+  check("Editor Undo restores the pre-action body", body:GetText() == "/cast Fireball  ")
 end
 
 return table.concat(log, NL) .. NL .. (FAILED and "RESULT FAIL" or "RESULT PASS")

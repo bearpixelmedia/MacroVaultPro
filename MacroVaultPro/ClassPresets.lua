@@ -67,6 +67,7 @@ local packs = {
 		{ "Dispel", "MO Remove Curse", "Remove Curse", "heal", "Remove a curse from a living mouseover ally or your target. Alt forces self-cast." },
 		{ "Recovery", "MO Rebirth", "Rebirth", "revive", "Combat-resurrect a dead ally under your cursor or your target. Bring the required reagent." },
 		{ "Recovery", "MO Revive", "Revive", "revive", "Resurrect a dead ally under your cursor or your target outside combat." },
+		{ "Healing", "MO Healing Touch", "Healing Touch", "heal", "Use your large direct heal on a mouseover ally or target. Hold Alt to heal yourself." },
 	} },
 	{ "HUNTER", "Hunter", "Ability_Hunter_MarkedForDeath", {
 		{ "Ranged", "Start Auto Shot", "Auto Shot", "/cast [harm,nodead] !Auto Shot", "Start ranged auto-attacks on your target. Repeated presses keep Auto Shot active." },
@@ -81,6 +82,7 @@ local packs = {
 		{ "Pet", "Mend or Revive", "Mend Pet", "/cast [mod:shift] Revive Pet; [@pet,exists,dead] Revive Pet; [@pet,exists,nodead] Mend Pet", "Mend a living pet or revive a dead pet. Hold Shift to force a revive attempt if its unit is missing.", "Revive Pet" },
 		{ "Aspects", "Monkey Aspect", "Aspect of the Monkey", "/cast !Aspect of the Monkey", "Switch to your defensive aspect. Repeated presses keep it active." },
 		{ "Aspects", "Hawk or Cheetah", "Aspect of the Hawk", "/cast [mod:shift,nocombat] !Aspect of the Cheetah; !Aspect of the Hawk", "Use Hawk for ranged damage. Hold Shift out of combat to travel with Cheetah.", "Aspect of the Cheetah" },
+		{ "Pet", "Pet Recall", "Call Pet", "/petpassive [pet]\n/petfollow [pet]", "Return an active pet to you and set it to Passive so it stays out of the next pull." },
 	} },
 	{ "MAGE", "Mage", "Spell_Frost_FrostBolt02", {
 		{ "Frost", "MO Frostbolt", "Frostbolt", "enemy", "Slow and damage a hostile mouseover or your current target." },
@@ -95,6 +97,7 @@ local packs = {
 		{ "Movement", "Instant Blink", "Blink", "/stopcasting\n/cast Blink", "Cancel your cast and Blink in the direction you are facing." },
 		{ "Group utility", "MO Intellect", "Arcane Intellect", "heal", "Buff a mouseover ally or target. Hold Alt to buff yourself." },
 		{ "Supplies", "Food or Water", "Conjure Water", "/cast [mod:shift] Conjure Food; Conjure Water", "Conjure water with a normal press. Hold Shift to conjure food.", "Conjure Food" },
+		{ "Fire", "MO Scorch", "Scorch", "enemy", "Use Scorch on a hostile mouseover or your target to apply its effect without switching targets." },
 	} },
 	{ "PALADIN", "Paladin", "Spell_Holy_HolyBolt", {
 		{ "Retribution", "Holy Strike", "Holy Strike", "melee", "Start swinging and use Holy Strike on your current enemy." },
@@ -109,6 +112,7 @@ local packs = {
 		{ "Support", "MO Freedom", "Blessing of Freedom", "heal", "Free a living mouseover ally or your target from movement effects. Hold Alt to free yourself." },
 		{ "Defense", "Bubble Toggle", "Divine Shield", "/cancelaura [mod:shift] Divine Shield\n/stopmacro [mod:shift]\n/stopcasting\n/cast Divine Shield", "Activate Divine Shield immediately. Hold Shift to drop it deliberately." },
 		{ "Recovery", "MO Redemption", "Redemption", "revive", "Resurrect a dead ally under the mouse or your target outside combat." },
+		{ "Dispel", "MO Purify", "Purify", "heal", "Remove poison or disease on your mouseover ally before you have Cleanse. Hold Alt to purify yourself." },
 	} },
 	{ "PRIEST", "Priest", "Spell_Holy_Renew", {
 		{ "Healing", "MO Lesser Heal", "Lesser Heal", "heal", "Leveling heal for a friendly mouseover or target. Hold Alt to heal yourself." },
@@ -123,6 +127,7 @@ local packs = {
 		{ "Interrupt", "Focus Silence", "Silence", "interrupt", "Stop casting and silence a hostile mouseover or target. Hold Shift for focus. Requires the Shadow talent." },
 		{ "Support", "MO Fortitude", "Power Word: Fortitude", "heal", "Buff a living mouseover ally or target. Hold Alt to buff yourself." },
 		{ "Recovery", "MO Resurrect", "Resurrection", "revive", "Resurrect a dead ally under your cursor or your target outside combat." },
+		{ "Control", "Panic Scream", "Psychic Scream", "/stopcasting\n/cast Psychic Scream", "Cancel your current cast and use Psychic Scream on enemies around you." },
 	} },
 	{ "ROGUE", "Rogue", "Ability_Stealth", {
 		{ "Combat", "Sinister Attack", "Sinister Strike", "melee", "Start swinging at your current enemy and use Sinister Strike." },
@@ -137,6 +142,7 @@ local packs = {
 		{ "Defense", "Vanish Safe", "Vanish", "/stopattack\n/cast Vanish", "Stop swinging before Vanish so you can reposition or set up a new opener." },
 		{ "Defense", "Sprint or Evade", "Sprint", "/cast [mod:shift] Evasion; Sprint", "Press to Sprint. Hold Shift to use Evasion when facing melee pressure.", "Evasion" },
 		{ "Utility", "Cursor Distract", "Distract", "/cast [@cursor] Distract", "Place Distract at your cursor to turn an unengaged patrol." },
+		{ "Stealth", "MO Cheap Shot", "Cheap Shot", "/cast [@mouseover,stealth,harm,nodead][stealth,harm,nodead] Cheap Shot", "Stun a living hostile mouseover or target as your opener from Stealth." },
 	} },
 	{ "SHAMAN", "Shaman", "Spell_Nature_Lightning", {
 		{ "Elemental", "MO Flame Shock", "Flame Shock", "enemy", "Apply Flame Shock to a hostile mouseover or target." },
@@ -151,6 +157,7 @@ local packs = {
 		{ "Totems", "Move Totems", "Totemic Call", "direct", "Relocate your active totems with Forever's Totemic Call." },
 		{ "Movement", "Wolf Travel", "Ghost Wolf", "/cast [outdoors] !Ghost Wolf", "Enter Ghost Wolf outdoors. Repeated presses keep the form active." },
 		{ "Recovery", "MO Ancestral", "Ancestral Spirit", "revive", "Resurrect a dead ally under your cursor or target when out of combat." },
+		{ "Elemental", "MO Lightning", "Lightning Bolt", "enemy", "Cast Lightning Bolt at your mouseover or current enemy. Useful for ranged pulls." },
 	} },
 	{ "WARLOCK", "Warlock", "Spell_Shadow_ShadowBolt", {
 		{ "Destruction", "MO Shadow Bolt", "Shadow Bolt", "enemy", "Cast Shadow Bolt on the hostile mouseover or your target." },
@@ -165,6 +172,7 @@ local packs = {
 		{ "Pet", "Felhunter Lock", "Summon Felhunter", "/cast [pet:Felhunter,mod:shift,@focus,harm,nodead][pet:Felhunter,nomod:shift,@mouseover,harm,nodead][pet:Felhunter,nomod:shift,harm,nodead] Spell Lock", "Interrupt with an active Felhunter. Hold Shift to use focus. Requires the pet's Spell Lock ability." },
 		{ "Supplies", "Make or HS", "Create Healthstone", "/cast [mod:shift] Create Healthstone\n/use [nomod:shift] item:5512\n/use [nomod:shift] item:5511\n/use [nomod:shift] item:5509\n/use [nomod:shift] item:5510\n/use [nomod:shift] item:9421", "Hold Shift to make a Healthstone. Edit the /use line to the exact stone in your bags if needed." },
 		{ "Support", "MO Soulstone", "Create Soulstone", "/cast [mod:shift] Create Soulstone\n/use [nomod:shift,@mouseover,help,nodead][nomod:shift,help,nodead][nomod:shift,@player] Minor Soulstone", "Hold Shift to make a Soulstone. Use the stone on an ally or yourself. Adjust the item name to match your stone." },
+		{ "Pet", "Channel Funnel", "Health Funnel", "/cast [@pet,nochanneling,exists,nodead] Health Funnel", "Heal your living demon without restarting an active channel on repeat presses." },
 	} },
 	{ "WARRIOR", "Warrior", "Ability_Warrior_Charge", {
 		{ "Arms", "Rend on Target", "Rend", "melee", "Start swinging and use Rend on your current enemy." },
@@ -179,6 +187,8 @@ local packs = {
 		{ "Control", "MO Hamstring", "Hamstring", "enemy", "Slow a hostile mouseover or target in the appropriate stance." },
 		{ "Finishers", "Execute Attack", "Execute", "melee", "Start swinging and attempt Execute. WoW handles the spell's health requirement." },
 		{ "Utility", "Stance Pair", "Defensive Stance", "/cast [mod:shift] Berserker Stance; Defensive Stance", "Switch to Defensive Stance normally. Hold Shift to switch to Berserker Stance.", "Berserker Stance" },
+		{ "Protection", "MO Mocking Blow", "Mocking Blow", "enemy", "Use Mocking Blow to draw a hostile mouseover or target's attention. Requires Battle Stance." },
+		{ "Control", "Focus Disarm", "Disarm", "focus", "Disarm a mouseover or target. Hold Shift to disarm your focus from Defensive Stance." },
 	} },
 }
 

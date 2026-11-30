@@ -1,11 +1,11 @@
-# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.107)
+# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.109)
 
-Installed build: **MacroVaultPro 1.0.3.107**, stamp `[2026-11-30ah]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
+Installed build: **MacroVaultPro 1.0.3.109**, stamp `[2026-11-30aj]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
 
 ## 0. You are on the new build
 
-- [x] `/reload`
-- [ ] `/mvpro selftest` reports `1.0.3.107`, build `2026-11-30ah`, interface `16001`.
+- [ ] `/reload`
+- [ ] `/mvpro selftest` reports `1.0.3.109`, build `2026-11-30aj`, interface `16001`.
 - [ ] Open `/mvpro errors` with a saved external Lua error. Check that the source name appears under **Other or unknown sources**. Verify that a fresh external error stays in that section and that its message and traceback are readable.
 - [x] Verify the new vault mark in the addon list, on the minimap, in the window header, and on Welcome. Click the minimap icon to open the window.
 - [ ] Pick up a saved macro. Check that the banner names it while it is on the cursor and clears after you place or cancel it. Reopen the window and verify the pickup instruction has cleared.
@@ -70,6 +70,15 @@ Use the [technical spec and demo plan](drafts-and-sheet-spec.md) for full test s
 - [x] Rename and remove a disposable draft with confirmation. Verify the shared workbench returns.
 - [x] On Sheet, copy an available Shared macro at its original slot and undo the copy. Verify Shared still has the slot.
 - [ ] Renumber a disposable built macro. Verify Maker finds it for Pickup and edits it in place on rebuild.
+
+## Player experience updates
+
+- [ ] In Maker, preview a share and import it as a named draft. Open the previous draft to verify its steps.
+- [ ] Right-click a Maker step, duplicate it, and verify its conditions. Remove the copy and restore it with Undo.
+- [ ] Use Sheet Layout actions to place into the first free slot, sort without filling gaps, compact, and undo.
+- [ ] Filter My macros by scope, find a macro by name, and verify the slot-order toggle.
+- [ ] Use Editor Text actions to insert a tooltip line and undo the change.
+- [ ] Open Go to tab, search for “grid,” and press Enter. Open two of the new Library recipes and check their previews.
 
 ## My macros to Maker
 

@@ -44,6 +44,16 @@ local TAB_NAMES = {
 	library = "Library", editor = "Editor", sheet = "Sheet",
 	skills = "Macro Skills",
 }
+local TABS = {
+	{ id = "welcome", icon = "house", terms = "home overview start guide" },
+	{ id = "macros", icon = "layers", terms = "saved browse pickup delete" },
+	{ id = "maker", icon = "icon-skill", terms = "drafts tree build sequence conditions spellbook" },
+	{ id = "library", icon = "guides", terms = "presets class templates recipes" },
+	{ id = "editor", icon = "icon-note", terms = "write text syntax edit code" },
+	{ id = "sheet", icon = "window", terms = "grid layout slots arrange organize" },
+	{ id = "tools", icon = "gear", terms = "settings feedback sound rumble" },
+	{ id = "skills", icon = "link", terms = "learn lessons examples tokens" },
+}
 local TAB_DESCRIPTIONS = {
 	macros = "Open, edit, or pick up a saved macro.",
 	maker = "Build a sequence, set targeting, and preview the macro.",
@@ -467,6 +477,61 @@ function UI:MakeEditBox(parent, width, height)
 	return box
 end
 
+function UI:ShowActionMenu(title, actions, note)
+	local frame = self.actionMenu
+	if not frame then
+		frame = CreateFrame("Frame", "MacroVaultProActionMenu", self.frame)
+		frame:SetFrameStrata("FULLSCREEN_DIALOG")
+		frame:SetPoint("CENTER")
+		frame:SetClampedToScreen(true)
+		frame:EnableMouse(true)
+		StylePane(frame, "sidebar")
+		frame.heading = Section(frame, title)
+		local close = self:MakeButton(frame, "Close", 26, function() frame:Hide() end)
+		close:SetPoint("TOPRIGHT", -10, -7)
+		AttachTooltip(close, "Close", {})
+		frame.note = Text(frame, 12, MUTED)
+		frame.note:SetPoint("TOPLEFT", 13, -47)
+		frame.note:SetWidth(328)
+		frame.note:SetMaxLines(2)
+		frame.buttons = {}
+		self.actionMenu = frame
+		tinsert(UISpecialFrames, "MacroVaultProActionMenu")
+	end
+	frame:SetSize(354, 84 + #actions * 33)
+	frame.heading:SetText(title)
+	frame.note:SetText(note or "")
+	for position, action in ipairs(actions) do
+		local button = frame.buttons[position]
+		if not button then
+			button = self:MakeButton(frame, "", 328, function()
+				local current = frame.buttons[position].action
+				if current.blocked then
+					frame.note:SetText(current.blocked)
+					return
+				end
+				frame:Hide()
+				GameTooltip:Hide()
+				current.run()
+			end)
+			button:SetPoint("TOPLEFT", 13, -72 - (position - 1) * 33)
+			button:SetHeight(29)
+			frame.buttons[position] = button
+		end
+		button.action = action
+		button.fixedActionIcon = glyph(action.icon)
+		button:SetLabel(action.label)
+		button:SetAlpha(action.blocked and 0.55 or 1)
+		AttachTooltip(button, action.label, { action.blocked or action.tip })
+		button:Show()
+	end
+	for position = #actions + 1, #frame.buttons do frame.buttons[position]:Hide() end
+	GameTooltip:Hide()
+	frame:Show()
+	frame:Raise()
+	return frame
+end
+
 -- Read-only scrolling text block. Returns scrollFrame, fontString, setText.
 local function ColorMacroCommands(body)
 	local escaped = (body or ""):gsub("|", "||")
@@ -563,6 +628,19 @@ function UI:CreateList(parent, rowHeight)
 		scroll:SetVerticalScroll(0)
 	end
 
+	function list:RevealKey(key)
+		for position, item in ipairs(self.items) do
+			if item.key == key then
+				local top = (position - 1) * rowHeight
+				local offset, height = scroll:GetVerticalScroll(), scroll:GetHeight() or 0
+				if height <= 0 then return end
+				if top < offset then scroll:SetVerticalScroll(top)
+				elseif top + rowHeight > offset + height then scroll:SetVerticalScroll(top + rowHeight - height) end
+				return
+			end
+		end
+	end
+
 	function list:CreateRow(index)
 		local row = CreateFrame("Button", nil, child)
 		row:SetHeight(rowHeight - 5)
@@ -624,7 +702,7 @@ function UI:CreateList(parent, rowHeight)
 
 		if list.scopeBadge then
 			local badge = CreateFrame("Frame", nil, row)
-			badge:SetSize(92, 25)
+			badge:SetSize(list.scopeBadgeWidth or 92, 25)
 			badge:SetPoint("RIGHT", -14, 0)
 			Card(badge, "control")
 			row.tag = Text(badge, 14, TEXT, "CENTER")
@@ -738,6 +816,8 @@ function UI:Build()
 		self:CancelMacroDelete()
 		self:CancelDrag()
 		self.sheetPlacement = nil
+		if self.actionMenu then self.actionMenu:Hide() end
+		if self.navigation then self.navigation:Hide() end
 		if self.makerShare then self.makerShare:Hide() end
 		if self.makerBlockDialog then self.makerBlockDialog:Hide() end
 		if self.makerDraftDialog then self.makerDraftDialog:Hide() end
@@ -752,16 +832,11 @@ function UI:Build()
 	self:ApplyPosition()
 
 	self.tabs = {}
-	local tabs = {
-		{ id = "welcome", icon = "house", tip = "Welcome" },
-		{ id = "macros",  icon = "layers", tip = "My macros" },
-		{ id = "maker",   icon = "icon-skill", tip = "Maker" },
-		{ id = "library", icon = "guides", tip = "Library" },
-		{ id = "editor",  icon = "icon-note", tip = "Editor" },
-		{ id = "sheet",   icon = "window", tip = "Sheet" },
-		{ id = "tools",   icon = "gear", tip = "Tools" },
-		{ id = "skills",  icon = "link", tip = "Skills" },
-	}
+	local go = self:MakeButton(frame, "Go to tab", 111, function() self:OpenNavigation() end)
+	go:SetPoint("TOPRIGHT", -50, -15)
+	go:SetActionIcon(glyph("search"))
+	AttachTooltip(go, "Go to tab", { "Search by tab or task. Also opens with /mvpro go." }, "ANCHOR_LEFT")
+	self.navigationButton = go
 	local rail = CreateFrame("Frame", nil, frame)
 	rail:SetPoint("TOPLEFT", 1, -MAST_HEIGHT)
 	rail:SetPoint("TOPRIGHT", -1, -MAST_HEIGHT)
@@ -774,10 +849,10 @@ function UI:Build()
 	heading:SetHeight(CONTENT_TOP - BAND_HEIGHT - 3)
 	Paint(heading, 0.045, 0.059, 0.122, 1)
 	local previous
-	local tabWidth = (WIDTH - 24) / #tabs
-	for _, tab in ipairs(tabs) do
+	local tabWidth = (WIDTH - 24) / #TABS
+	for _, tab in ipairs(TABS) do
 		local id = tab.id
-		local button = self:MakeButton(rail, tab.tip, tabWidth,
+		local button = self:MakeButton(rail, id == "skills" and "Skills" or TAB_NAMES[id], tabWidth,
 			function() self:SwitchTab(id) end)
 		button.pageTab = true
 		button:SetHeight(RAIL_HEIGHT - 1)
@@ -826,6 +901,7 @@ function UI:Build()
 		local list = UI[SEARCH_LISTS[UI.activeTab]]
 		if list then list:ResetScroll() end
 		UI:Refresh()
+		if list and UI.activeTab == "macros" then list:RevealKey(UI.selectedMacroIndex) end
 	end)
 	search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	search:SetScript("OnEscapePressed", function(self)
@@ -867,7 +943,7 @@ function UI:Build()
 	end
 
 	self.panels = {}
-	for _, tab in ipairs(tabs) do
+	for _, tab in ipairs(TABS) do
 		local panel = CreateFrame("Frame", nil, frame)
 		panel:SetPoint("TOPLEFT", 12, -192)
 		-- 48, not 34: a two-line status at the bottom of the window reaches y=43,
@@ -981,6 +1057,93 @@ function UI:Show(tab)
 		end
 	end
 	self:SwitchTab(tab or "welcome")
+end
+
+function UI:OpenNavigation()
+	if self.actionMenu then self.actionMenu:Hide() end
+	if self.makerDraftDialog then self.makerDraftDialog:Hide() end
+	if self.makerShare then self.makerShare:Hide() end
+	if self.makerBlockDialog then self.makerBlockDialog:Hide() end
+	self:CancelDrag()
+	local nav = self.navigation
+	if not nav then
+		nav = CreateFrame("Frame", "MacroVaultProNavigation", self.frame)
+		nav:SetSize(388, 455)
+		nav:SetPoint("CENTER")
+		nav:SetFrameStrata("FULLSCREEN_DIALOG")
+		nav:SetClampedToScreen(true)
+		nav:EnableMouse(true)
+		StylePane(nav, "sidebar")
+		Section(nav, "Go to tab")
+		local close = self:MakeButton(nav, "Close", 26, function() nav:Hide() end)
+		close:SetPoint("TOPRIGHT", -10, -7)
+		local input = self:MakeEditBox(nav, 360, 29)
+		input:SetPoint("TOPLEFT", 14, -47)
+		nav.input = input
+		local placeholder = Text(input, 13, MUTED)
+		placeholder:SetPoint("LEFT", 8, 0)
+		placeholder:SetText("Find by tab name or task")
+		nav.placeholder = placeholder
+		local host = CreateFrame("Frame", nil, nav)
+		host:SetPoint("TOPLEFT", 14, -85)
+		host:SetPoint("BOTTOMRIGHT", -14, 14)
+		nav.list = self:CreateList(host, 43)
+		nav.list:SetEmptyText("No tabs match. Try a tab name or task.")
+		nav.list.dragHint = "Click to open this tab."
+		input:SetScript("OnTextChanged", function() self:RefreshNavigation() end)
+		input:SetScript("OnEnterPressed", function()
+			local first = nav.list.items[1]
+			if first then nav.list.onSelect(first) end
+		end)
+		input:SetScript("OnEscapePressed", function() nav:Hide() end)
+		nav:SetScript("OnHide", function()
+			input:ClearFocus()
+			if nav.previousFocus and self.frame:IsShown() and nav.previousFocus:IsShown() then
+				nav.previousFocus:SetFocus()
+			end
+			nav.previousFocus = nil
+		end)
+		tinsert(UISpecialFrames, "MacroVaultProNavigation")
+		self.navigation = nav
+	end
+	if nav:IsShown() and nav.input:HasFocus() then return end
+	nav.previousFocus = self.search:HasFocus() and self.search or nil
+	if self.activeTab == "editor" then
+		for _, field in ipairs({ self.editorName, self.editorIcon, self.editorBody }) do
+			if field:HasFocus() then nav.previousFocus = field; break end
+		end
+	end
+	nav.input:SetText("")
+	self:RefreshNavigation()
+	nav:Show()
+	nav:Raise()
+	nav.input:SetFocus()
+end
+
+function UI:RefreshNavigation()
+	local nav = self.navigation
+	local term = MV.trim(nav.input:GetText()):lower()
+	showIf(nav.placeholder, term == "")
+	local items = {}
+	for _, tab in ipairs(TABS) do
+		local name = TAB_NAMES[tab.id]
+		if matches(name .. " " .. tab.terms, term) then
+			items[#items + 1] = { key = tab.id, name = name, icon = glyph(tab.icon) }
+		end
+	end
+	nav.list:ResetScroll()
+	nav.list:SetItems(items, function(row, item)
+		row.name:SetText(item.name)
+		Skin.SetIcon(row.icon, item.icon)
+		row.tag:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+		row.tag:SetText(item.key == self.activeTab and "Current tab" or TAB_DESCRIPTIONS[item.key] or "Getting started")
+		row.tag:SetWordWrap(false)
+	end, function(item)
+		nav.previousFocus = nil
+		nav:Hide()
+		self:SwitchTab(item.key)
+	end)
+	nav.list:SetSelected(self.activeTab)
 end
 
 function UI:BuildWelcomePanel(panel)
@@ -1400,6 +1563,8 @@ function UI:SwitchTab(id)
 		self.sheetPlacement = nil
 		self.makerInsertPosition = nil
 		self.makerReviewStep = nil
+		if self.actionMenu then self.actionMenu:Hide() end
+		if self.navigation then self.navigation:Hide() end
 	end
 	self.activeTab = id
 	local welcome = id == "welcome"
@@ -1506,6 +1671,25 @@ function UI:BuildMacrosPanel(panel)
 
 	Section(listPane, "Saved macros")
 	Divider(listPane, false, 12)
+	local scopeButtons, previous = {}, nil
+	for _, scope in ipairs({ { "all", "All", 48 }, { "account", "Account", 71 }, { "char", "Character", 84 } }) do
+		local button = self:MakeButton(listPane, scope[2], scope[3], function() self:SetMacroFilter(scope[1]) end)
+		if previous then button:SetPoint("LEFT", previous, "RIGHT", 3, 0)
+		else button:SetPoint("TOPLEFT", 12, -81) end
+		AttachTooltip(button, scope[1] == "all" and "All macros" or scope[2] .. " macros", {})
+		scopeButtons[scope[1]], previous = button, button
+	end
+	self.macroScopeButtons = scopeButtons
+	local sort = self:MakeButton(listPane, "Name", 68, function()
+		MacroVaultProDB = MacroVaultProDB or {}
+		MacroVaultProDB.macroSort = MacroVaultProDB.macroSort == "slot" and "name" or "slot"
+		self:RefreshMacros()
+		self.macroList:RevealKey(self.selectedMacroIndex)
+	end)
+	sort:SetPoint("LEFT", previous, "RIGHT", 3, 0)
+	sort.fixedActionIcon = glyph("sliders")
+	AttachTooltip(sort, "Saved macro order", { "Toggle between name order and WoW slot order." })
+	self.macroSortButton = sort
 	local counts = Text(listPane, 12, MUTED, "LEFT")
 	counts:SetPoint("BOTTOMLEFT", 12, 9)
 	counts:SetWordWrap(false)
@@ -1513,11 +1697,12 @@ function UI:BuildMacrosPanel(panel)
 	self.searchHosts.macros = listPane
 
 	local inner = CreateFrame("Frame", nil, listPane)
-	inner:SetPoint("TOPLEFT", 12, -83)
+	inner:SetPoint("TOPLEFT", 12, -113)
 	inner:SetPoint("BOTTOMRIGHT", -12, 30)
 
 	self.macroList = self:CreateList(inner)
 	self.macroList.scopeBadge = true
+	self.macroList.scopeBadgeWidth = 74
 	self.macroList.dragHint = "Click to preview, or drag to your action bar."
 	self.macroList:SetEmptyText("No macros match.")
 
@@ -1608,7 +1793,12 @@ function UI:BuildMacroDetail(detail)
 	local newMacro = ui:MakeButton(empty, "New macro", 128, function() ui:NewEditor() end)
 	newMacro:SetPoint("LEFT", presets, "RIGHT", 10, 0)
 	newMacro:SetHeight(36)
-	local clear = ui:MakeButton(empty, "Clear search", 142, function() ui.search:SetText("") end)
+	local clear = ui:MakeButton(empty, "Reset filters", 142, function()
+		MacroVaultProDB = MacroVaultProDB or {}
+		MacroVaultProDB.macroFilter = nil
+		ui.search:SetText("")
+		ui:RefreshMacros()
+	end)
 	clear:SetPoint("TOP", emptyText, "BOTTOM", 0, -17)
 	clear:SetHeight(36)
 	Primary(clear)
@@ -1626,10 +1816,27 @@ function UI:RenderMacroRow(row, macro)
 	end
 end
 
+function UI:MacroFilter()
+	local filter = MacroVaultProDB and MacroVaultProDB.macroFilter
+	if filter == "account" or filter == "char" then return filter end
+	return "all"
+end
+
+function UI:SetMacroFilter(scope)
+	MacroVaultProDB = MacroVaultProDB or {}
+	MacroVaultProDB.macroFilter = scope
+	self:RefreshMacros()
+	self.macroList:RevealKey(self.selectedMacroIndex)
+end
+
 function UI:RefreshMacros()
 	if not self.macroList then return end
 
-	local term = self:SearchTerm()
+	local term = self.activeTab == "macros" and self:SearchTerm() or (self.tabSearch.macros or ""):lower()
+	local scope = self:MacroFilter()
+	local bySlot = MacroVaultProDB and MacroVaultProDB.macroSort == "slot"
+	for key, button in pairs(self.macroScopeButtons) do button:SetActive(key == scope) end
+	self.macroSortButton:SetLabel(bySlot and "Slot" or "Name")
 	local items = {}
 	local accountCount, characterCount = 0, 0
 	for _, macro in ipairs(MV:GetMacros()) do
@@ -1638,22 +1845,28 @@ function UI:RefreshMacros()
 		else
 			accountCount = accountCount + 1
 		end
-		if matches(macro.name .. " " .. macro.body .. " " .. macro.scope, term) then
+		if (scope == "all" or macro.scope == scope) and matches(macro.name .. " " .. macro.body .. " " .. macro.scope, term) then
 			items[#items + 1] = macro
 		end
 	end
 
 	table.sort(items, function(a, b)
+		if bySlot then return a.index < b.index end
 		if a.scope ~= b.scope then
 			return a.scope == "char"
 		end
-		return a.name:lower() < b.name:lower()
+		local left, right = a.name:lower(), b.name:lower()
+		if left == right then return a.index < b.index end
+		return left < right
 	end)
 
 	local layout = MV:GetLayout()
-	self.macroListCounts:SetText(("%d/%d account   %d/%d character"):format(
-		accountCount, layout.accountSlots, characterCount, layout.characterSlots
-	))
+	if scope ~= "all" or term ~= "" then
+		self.macroListCounts:SetText(("%d shown · %d account · %d character"):format(#items, accountCount, characterCount))
+	else
+		self.macroListCounts:SetText(("%d/%d account   %d/%d character"):format(
+			accountCount, layout.accountSlots, characterCount, layout.characterSlots))
+	end
 	self.macroList:SetItems(
 		items,
 		function(row, item) self:RenderMacroRow(row, item) end,
@@ -1682,7 +1895,10 @@ end
 function UI:ShowSavedMacro(macro)
 	self.selectedMacroIndex = macro.index
 	self.tabSearch.macros = ""
+	local scope = self:MacroFilter()
+	if scope ~= "all" and scope ~= macro.scope then MacroVaultProDB.macroFilter = nil end
 	self:SwitchTab("macros")
+	self.macroList:RevealKey(macro.index)
 	self:SetStatus(("Opened %s in My macros."):format(macro.name))
 end
 
@@ -1695,9 +1911,9 @@ function UI:ShowMacroDetail(macro)
 	self.displayedMacro = macro
 
 	if not macro then
-		local searching = self.activeTab == "macros" and self:SearchTerm() ~= ""
+		local searching = self.activeTab == "macros" and (self:SearchTerm() ~= "" or self:MacroFilter() ~= "all")
 		self.macroEmptyHeading:SetText(searching and "No matching macros" or "No macros yet")
-		self.macroEmptyText:SetText(searching and "Clear the search to see your saved macros."
+		self.macroEmptyText:SetText(searching and "Reset the search and scope to see all saved macros."
 			or "Start with a class preset in Library, or write your own in Editor.")
 		showIf(self.macroEmptyPresets, not searching)
 		showIf(self.macroEmptyNew, not searching)
@@ -2650,6 +2866,10 @@ function UI:BuildEditorPanel(panel)
 	local bodyLabel = Text(panel, 12, TEXT)
 	bodyLabel:SetPoint("TOPLEFT", 14, -139)
 	bodyLabel:SetText("Macro text")
+	local textActions = ui:MakeButton(panel, "Text actions", 112, function() ui:OpenEditorTextActions() end)
+	textActions:SetPoint("LEFT", bodyLabel, "RIGHT", 10, 0)
+	textActions:SetActionIcon(glyph("sliders"))
+	textActions:SetHeight(22)
 
 	local body = CreateFrame("EditBox", nil, panel)
 	body:SetPoint("TOPLEFT", 14, -155)
@@ -2664,7 +2884,7 @@ function UI:BuildEditorPanel(panel)
 	SetBorderColor(body, unpack(C.border))
 	local counter = Text(body, 13, MUTED, "RIGHT")
 	counter:SetPoint("BOTTOMRIGHT", -12, 8)
-	counter:SetText("0 / " .. MV.MAX_BODY)
+	counter:SetText(("0 / %d · %d free"):format(MV.MAX_BODY, MV.MAX_BODY))
 	self.editorCounter = counter
 	body:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 	body:SetScript("OnEditFocusGained", function(self)
@@ -2675,7 +2895,8 @@ function UI:BuildEditorPanel(panel)
 	end)
 	body:SetScript("OnTextChanged", function(self)
 		local count = #(self:GetText() or "")
-		counter:SetText(("%d / %d"):format(count, MV.MAX_BODY))
+		counter:SetText(("%d / %d · %s"):format(count, MV.MAX_BODY, count > MV.MAX_BODY
+			and ("%d over"):format(count - MV.MAX_BODY) or ("%d free"):format(MV.MAX_BODY - count)))
 		if count > MV.MAX_BODY then
 			counter:SetTextColor(1, 0.5, 0.45)
 		else
@@ -3068,6 +3289,68 @@ function UI:SetEditorScope(scope)
 	self:UpdateEditorDraftIndicator()
 end
 
+function UI:OpenEditorTextActions()
+	local body = self.editorBody
+	local text = body:GetText() or ""
+	local cursor = body:GetCursorPosition() or 0
+	local undo = self.editorTextUndo
+	local tooltip = "#showtooltip\n" .. text
+	local note = text .. (text ~= "" and text:sub(-1) ~= "\n" and "\n" or "") .. "# Note "
+	local trimmed = text
+	while trimmed:match("^[ \t]*\r?\n") do trimmed = trimmed:gsub("^[ \t]*\r?\n", "", 1) end
+	while trimmed:match("\r?\n[ \t]*$") do trimmed = trimmed:gsub("\r?\n[ \t]*$", "", 1) end
+	local endings = text:gsub("[ \t]+(\r?\n)", "%1"):gsub("[ \t]+$", "")
+	local hasTooltip
+	for line in text:gmatch("[^\r\n]+") do
+		if line:lower():match("^%s*#showtooltip%f[%s%z]") or line:lower():match("^%s*#show%f[%s%z]") then
+			hasTooltip = true
+			break
+		end
+	end
+	local function change(value, nextCursor)
+		return function()
+			if body:GetText() ~= text then return end
+			self.editorTextUndo = { before = text, after = value, cursor = cursor }
+			body:SetText(value)
+			body:SetCursorPosition(math.min(#value, math.max(0, nextCursor)))
+			body:SetFocus()
+			self:UpdateEditorDraftIndicator()
+			self:SetStatus("Macro text updated. Undo is under Text actions.")
+		end
+	end
+	self:ShowActionMenu("Editor text actions", {
+		{ label = "Copy body", icon = "layers", blocked = text == "" and "Write some macro text first.",
+			run = function()
+				body:SetFocus()
+				body:HighlightText()
+				self:SetStatus("Macro body selected. Press Ctrl+C to copy.")
+			end },
+		{ label = "Select name", icon = "icon-note", run = function()
+			self.editorName:SetFocus()
+			self.editorName:HighlightText()
+		end },
+		{ label = "Add tooltip line", icon = "info", blocked = hasTooltip and "This macro already has a display directive."
+			or #tooltip > MV.MAX_BODY and "Free some space before adding the tooltip line.",
+			run = change(tooltip, cursor + #tooltip - #text) },
+		{ label = "Trim blank edges", icon = "cross", blocked = trimmed == text and "There are no blank lines at the edges.",
+			run = change(trimmed, cursor - ((text:find(trimmed, 1, true) or 1) - 1)) },
+		{ label = "Trim line endings", icon = "cross", blocked = endings == text and "No lines have trailing spaces.",
+			run = change(endings, #(text:sub(1, cursor):gsub("[ \t]+(\r?\n)", "%1"))) },
+		{ label = "Add comment line", icon = "plus", blocked = #note > MV.MAX_BODY and "Free some space before adding a note.",
+			run = change(note, #note) },
+		{ label = "Undo text action", icon = "reload",
+			blocked = (not undo or undo.after ~= text) and "There is no recent text action to undo.",
+			run = function()
+				if body:GetText() ~= undo.after then return end
+				self.editorTextUndo = nil
+				body:SetText(undo.before)
+				body:SetCursorPosition(undo.cursor)
+				body:SetFocus()
+				self:UpdateEditorDraftIndicator()
+			end },
+	}, ("%d of %d characters"):format(#text, MV.MAX_BODY))
+end
+
 function UI:UpdateEditorDraftIndicator()
 	if self.editorDraftIndicator then
 		local dirty = self.editorBaseline and self.editorBaseline ~= editorDraftKey(self)
@@ -3128,6 +3411,7 @@ function UI:LoadEditor(index, template)
 	local icon = template and template.icon or 134400
 
 	self.editorName:SetText(name)
+	self.editorTextUndo = nil
 	self.editorIcon:SetText(tostring(icon))
 	self.editorBody:SetText(body)
 	self.editorBody:SetCursorPosition(0)
@@ -3175,6 +3459,7 @@ function UI:SaveEditor()
 	self.editorOriginal = macro
 	self.editorBaseline = editorDraftKey(self)
 	self.editorDiscardRequest = nil
+	self.editorTextUndo = nil
 	self:UpdateEditorDraftIndicator()
 	self:SetStatus(("%s '%s' in slot %d."):format(
 		editing and "Saved" or "Created",
@@ -3239,6 +3524,7 @@ function UI:SetSheetScope(scope)
 	if scope == previous then return end
 
 	self:CancelDrag()
+	if self.actionMenu then self.actionMenu:Hide() end
 	self.sheetPlacement = nil
 	self.sheetUndoByScope = self.sheetUndoByScope or {}
 	self.sheetUndoByScope[previous] = self.sheetUndo
@@ -3375,6 +3661,103 @@ function UI:SheetMacroAt(position)
 	return self:SheetMap()[sheetKey(entry)]
 end
 
+function UI:OpenSheetLayoutActions()
+	local sheet, scope = self:GetSheet(), self:SheetScope()
+	local missing, first = 0, nil
+	local counts = self:SheetCount()
+	for position = 1, SHEET_SLOTS do
+		if not sheet[position] then first = first or position
+		elseif not self:SheetMacroAt(position) then missing = missing + 1 end
+	end
+	local placement = self.sheetPlacement
+	local function onLayout(fn)
+		return function()
+			if self:SheetScope() == scope and self:GetSheet() == sheet then fn() end
+		end
+	end
+	self:ShowActionMenu(scope == "char" and "This character layout" or "Shared layout", {
+		{ label = "First empty slot", icon = "plus",
+			blocked = not first and "Every slot is filled." or not placement and "Select a macro in the list first.",
+			run = onLayout(function()
+				if not sheet[first] and self.sheetPlacement == placement and sameMacro(placement, MV:GetMacro(placement.index)) then
+					self.sheetPlacement = nil
+					self:DropOnSlot(first, { macro = placement })
+				else
+					self:SetStatus("Select the macro again before placing it.", true)
+				end
+			end) },
+		{ label = "Compact", icon = "layers", blocked = counts == 0 and "There are no slots to compact.",
+			run = onLayout(function() self:ArrangeSheet("compact") end) },
+		{ label = "Sort A–Z", icon = "sliders", blocked = counts < 2 and "Fill at least two slots to sort.",
+			run = onLayout(function() self:ArrangeSheet("sort") end) },
+		{ label = self.sheetShowUnavailable and "Hide unavailable highlights" or "Show unavailable",
+			icon = "eye", blocked = missing == 0 and not self.sheetShowUnavailable and "All filled slots are available.",
+			run = onLayout(function()
+				self.sheetShowUnavailable = not self.sheetShowUnavailable
+				self:RefreshSheet()
+			end) },
+		{ label = "Clear unavailable", icon = "close", blocked = missing == 0 and "There are no unavailable slots.",
+			run = onLayout(function()
+				local targets = {}
+				for position, entry in pairs(sheet) do
+					if not self:SheetMacroAt(position) then targets[position] = entry end
+				end
+				self:ShowActionMenu("Clear unavailable slots?", {
+					{ label = ("Clear %d unavailable"):format(missing), icon = "close",
+						run = onLayout(function() self:ArrangeSheet("clear unavailable", targets) end) },
+					{ label = "Keep layout", icon = "check", run = function() end },
+				}, "Undo restores the removed slot references.")
+			end) },
+		{ label = "Undo", icon = "reload", blocked = not self.sheetUndo and "There is nothing to undo in this layout.",
+			run = onLayout(function() self:UndoSheet() end) },
+	}, ("%d filled · %d free · %d unavailable"):format(counts, SHEET_SLOTS - counts, missing))
+end
+
+function UI:ArrangeSheet(action, targets)
+	local current, arranged = self:GetSheet(), {}
+	for position = 1, SHEET_SLOTS do
+		local entry = current[position]
+		if entry then
+			if action ~= "clear unavailable" then
+				arranged[#arranged + 1] = entry
+			elseif entry ~= targets[position] or self:SheetMacroAt(position) then
+				arranged[position] = entry
+			end
+		end
+	end
+	if action == "sort" then
+		table.sort(arranged, function(a, b)
+			local left, right = a.name:lower(), b.name:lower()
+			if left == right then return sheetKey(a) < sheetKey(b) end
+			return left < right
+		end)
+		local sorted = arranged
+		arranged = {}
+		local at = 1
+		for position = 1, SHEET_SLOTS do
+			if current[position] then
+				arranged[position] = sorted[at]
+				at = at + 1
+			end
+		end
+	end
+	local changed
+	for position = 1, SHEET_SLOTS do
+		if current[position] ~= arranged[position] then changed = true; break end
+	end
+	if not changed then self:SetStatus("The layout is already up to date."); return end
+
+	local labels = { compact = "compacting the layout", sort = "sorting the layout",
+		["clear unavailable"] = "clearing unavailable slots" }
+	self:CancelDrag()
+	self.sheetPlacement = nil
+	self:SnapshotSheet(labels[action])
+	self.sheet = arranged
+	self:SaveSheet()
+	self:RefreshSheet()
+	self:SetStatus("Layout updated. Undo restores the previous slots.", false, "success")
+end
+
 function UI:UpdateSlotBorder(slot)
 	local entry = self:GetSheet()[slot.sheetSlot]
 	local surface = slot.surface
@@ -3389,7 +3772,9 @@ function UI:UpdateSlotBorder(slot)
 		SetBorderColor(slot, unpack(C.accentLine))
 	else
 		-- The macro behind this slot is gone; say so with the border.
-		SetBorderColor(slot, 0.72, 0.30, 0.30, 1)
+		if self.sheetShowUnavailable and surface then surface:SetColorTexture(0.37, 0.11, 0.14, 1) end
+		if self.sheetShowUnavailable then SetBorderColor(slot, unpack(CORAL))
+		else SetBorderColor(slot, 0.72, 0.30, 0.30, 1) end
 	end
 end
 
@@ -3472,8 +3857,9 @@ function UI:RefreshSheet()
 		self.sheetScopeButtons.shared:SetActive(scope == "shared")
 		self.sheetScopeButtons.char:SetActive(scope == "char")
 		local shared = MacroVaultProDB and MacroVaultProDB.sheet
-		showIf(self.sheetCopyButton, scope == "char" and self:SheetCount() == 0
-			and type(shared) == "table" and next(shared) ~= nil)
+		local canCopy = scope == "char" and self:SheetCount() == 0 and type(shared) == "table" and next(shared) ~= nil
+		showIf(self.sheetCopyButton, canCopy)
+		self.sheetLayoutButton:SetPoint("RIGHT", canCopy and self.sheetCopyButton or self.sheetScopeButtons.shared, "LEFT", -6, 0)
 	end
 	if self.sheetPlacementHint then
 		self.sheetPlacementHint:SetText(self.sheetPlacement
@@ -3910,6 +4296,11 @@ function UI:BuildSheetPanel(panel)
 	}, "ANCHOR_LEFT")
 	copy:Hide()
 	self.sheetCopyButton = copy
+	local actions = ui:MakeButton(sheetPane, "Layout actions", 126, function() ui:OpenSheetLayoutActions() end)
+	actions:SetPoint("RIGHT", copy, "LEFT", -6, 0)
+	actions:SetActionIcon(glyph("sliders"))
+	AttachTooltip(actions, "Layout actions", { "Find space, arrange macros, or review unavailable slots." })
+	self.sheetLayoutButton = actions
 
 	local grid = CreateFrame("Frame", nil, sheetPane)
 	grid:SetPoint("TOP", sheetPane, "TOP", 0, -49)
@@ -4240,9 +4631,10 @@ function UI:ConfirmMakerDraftRemoval()
 end
 
 function UI:FinishMakerDraftChange()
-	self.makerDraftDialog:Hide()
+	if self.makerDraftDialog then self.makerDraftDialog:Hide() end
 	self.makerInsertPosition, self.makerCondStep, self.makerReviewStep = nil, nil, nil
 	self.makerClearedSteps, self.makerBlockInsertion = nil, nil
+	self.makerStepRemoval = nil
 	self.makerCondPopup:Hide()
 	self.makerStepScroll:SetVerticalScroll(0)
 	self:RefreshMaker()
@@ -4447,6 +4839,13 @@ function UI:BuildMakerPanel(panel)
 	end)
 	drafts:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	self.makerDraftButton = drafts
+	local undoStep = ui:MakeButton(title:GetParent(), "Undo", 26, function()
+		ui:MakerRun("undo step removal", ui.UndoMakerStepRemoval)
+	end)
+	undoStep:SetPoint("RIGHT", drafts, "LEFT", -6, 0)
+	AttachTooltip(undoStep, "Undo step removal", { "Restore the last removed step, with its settings." })
+	undoStep:Hide()
+	self.makerUndoStep = undoStep
 
 	local counter = Text(pane, 12, MUTED, "RIGHT")
 	counter:SetPoint("RIGHT", -12, 0)
@@ -4641,7 +5040,7 @@ function UI:BuildMakerPanel(panel)
 		GameTooltip:SetText("Share or load a sequence", 1, 1, 1)
 		GameTooltip:AddLine("One line carries every step with its target, conditions and scope, plus the name, mode and reset.",
 			0.72, 0.70, 0.80, true)
-		GameTooltip:AddLine("Paste someone else's line into the box and press Load.",
+		GameTooltip:AddLine("Paste a sequence to open it as a new draft or replace the current steps.",
 			0.72, 0.70, 0.80, true)
 		GameTooltip:Show()
 	end)
@@ -5047,6 +5446,13 @@ function UI:RefreshMaker()
 	if self.makerDraftButton then
 		self.makerDraftButton:SetActive(MV:ActiveMakerDraft() ~= "")
 	end
+	if self.makerUndoStep then
+		local removal = self.makerStepRemoval
+		local canUndo = removal and removal.maker == maker and removal.recipe == MV:ExportMakerString(maker)
+		if not canUndo then self.makerStepRemoval = nil end
+		showIf(self.makerUndoStep, canUndo)
+		self.makerTitle:SetPoint("RIGHT", canUndo and self.makerUndoStep or self.makerDraftButton, "LEFT", -12, 0)
+	end
 
 	self:RefreshMakerIcons()
 
@@ -5293,7 +5699,11 @@ function UI:CreateMakerRow(index)
 			ui:MakerRun("add from cursor", ui.MakerTakeCursor, ui:MakerInsertAt())
 		end
 	end
-	local function selectStep()
+	local function selectStep(_, button)
+		if button == "RightButton" and row.stepIndex then
+			ui:MakerRun("step actions", ui.OpenMakerStepActions, row.stepIndex)
+			return
+		end
 		if ui.drag or ui.dragConsumedClick then return end
 		if ui:CursorHoldsSomething() then
 			ui:MakerRun("add from cursor", ui.MakerTakeCursor, ui:MakerInsertAt())
@@ -5313,7 +5723,7 @@ function UI:CreateMakerRow(index)
 				GameTooltip:AddLine(line, 0.72, 0.70, 0.80, true)
 			end
 			local action = step.kind == "macro" and "Click to open the source macro." or "Click for Conditions."
-			GameTooltip:AddLine(action .. " Drag the icon to reorder.", 0.75, 0.73, 0.82, true)
+			GameTooltip:AddLine(action .. " Drag to reorder or right-click for actions.", 0.75, 0.73, 0.82, true)
 		else
 			GameTooltip:AddLine(why or "Unavailable.", 1, 0.5, 0.45, true)
 		end
@@ -5323,6 +5733,7 @@ function UI:CreateMakerRow(index)
 		if button == "LeftButton" then ui.dragConsumedClick = nil end
 	end)
 	for _, button in ipairs({ node, plate }) do
+		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		button:SetScript("OnReceiveDrag", receiveStep)
 		button:SetScript("OnClick", selectStep)
 		button:EnableMouseWheel(true)
@@ -5346,9 +5757,7 @@ function UI:SelectMakerNode(index)
 	if step.kind ~= "macro" then return self:OpenMakerConditions(index, self.makerRows[index]) end
 	local macro, err = MV:MakerFindMacro(step.value, step.scope)
 	if not macro then return self:SetStatus(err or "Source macro is unavailable.", true) end
-	self.selectedMacroIndex = macro.index
-	if self.tabSearch then self.tabSearch.macros = "" end
-	self:SwitchTab("macros")
+	self:ShowSavedMacro(macro)
 end
 
 -- Where a dropped step or macro belongs: the row under the cursor, or the end
@@ -5560,12 +5969,66 @@ function UI:ChooseMakerIcon(iconValue)
 end
 
 function UI:MakerRemoveStep(position)
-	if position and MV:RemoveMakerStep(position) then
+	local maker = MV:GetMaker()
+	local step = position and maker.steps[position]
+	if step and MV:RemoveMakerStep(position) then
+		self.makerStepRemoval = { maker = maker, position = position, step = step, recipe = MV:ExportMakerString(maker) }
 		if self.makerCondPopup then self.makerCondPopup:Hide() end
 		self.makerCondStep = nil
+		self.makerReviewStep = nil
 		self:RefreshMaker()
-		self:SetStatus(("Removed step %d."):format(position))
+		self:SetStatus(("Removed step %d. Use Undo beside Drafts to restore it."):format(position))
 	end
+end
+
+function UI:UndoMakerStepRemoval()
+	local removal = self.makerStepRemoval
+	local maker = MV:GetMaker()
+	if not removal or removal.maker ~= maker or removal.recipe ~= MV:ExportMakerString(maker) then return end
+	table.insert(maker.steps, removal.position, removal.step)
+	self.makerStepRemoval = nil
+	MV:SaveMaker()
+	self:RefreshMaker()
+	self:RevealMakerNode(removal.position)
+	self:SetStatus("Restored the removed step.", false, "success")
+end
+
+function UI:OpenMakerStepActions(position)
+	local maker = MV:GetMaker()
+	local step = maker.steps[position]
+	if not step then return end
+	self:CancelDrag()
+	local function run(label, fn)
+		return function()
+			if maker ~= MV:GetMaker() or maker.steps[position] ~= step then return end
+			self:MakerRun(label, fn, position)
+		end
+	end
+	local function updated(at)
+		self.makerCondStep = nil
+		self.makerReviewStep = nil
+		self.makerCondPopup:Hide()
+		self:RefreshMaker()
+		self:RevealMakerNode(at)
+	end
+	local full = #maker.steps >= MV.MAKER_MAX_STEPS and "The tree is full. Remove a step to make room." or nil
+	local noConditions = step.kind == "macro" and "Edit conditions in the source macro." or nil
+	self:ShowActionMenu(("Step %d actions"):format(position), {
+		{ label = "Move up", icon = "chevron-left", blocked = position == 1 and "This is the first step.",
+			run = run("move up", function() if MV:MoveMakerStep(position, position - 1) then updated(position - 1) end end) },
+		{ label = "Move down", icon = "chevron-right", blocked = position == #maker.steps and "This is the last step.",
+			run = run("move down", function() if MV:MoveMakerStep(position, position + 1) then updated(position + 1) end end) },
+		{ label = "Duplicate step", icon = "layers", blocked = full,
+			run = run("duplicate step", function() if MV:DuplicateMakerStep(position) then updated(position + 1) end end) },
+		{ label = "Conditions", icon = "sliders", blocked = noConditions,
+			run = run("conditions", function(ui) ui:OpenMakerConditions(position, ui.makerRows[position]) end) },
+		{ label = "Reset targeting", icon = "reload", blocked = noConditions or
+			(not step.target and not step.conditions and "This step already uses default targeting."),
+			run = run("reset targeting", function() MV:ResetMakerStepTargeting(position); self:RefreshMaker() end) },
+		{ label = "Insert after", icon = "plus", blocked = full,
+			run = run("insert after", function(ui) ui:SelectMakerInsertion(position + 1) end) },
+		{ label = "Remove step", icon = "close", run = run("remove step", self.MakerRemoveStep) },
+	}, makerStepLabel(step))
 end
 
 function UI:ToggleMakerMode()
@@ -6292,7 +6755,7 @@ function UI:BuildMakerShare()
 	if self.makerShare then return self.makerShare end
 
 	local frame = CreateFrame("Frame", "MacroVaultProShareFrame", UIParent)
-	frame:SetSize(430, 250)
+	frame:SetSize(530, 306)
 	frame:SetFrameStrata("DIALOG")
 	frame:SetToplevel(true)
 	frame:SetClampedToScreen(true)
@@ -6308,12 +6771,12 @@ function UI:BuildMakerShare()
 
 	local hint = Text(frame, 10, MUTED)
 	hint:SetPoint("TOPLEFT", 12, -28)
-	hint:SetWidth(406)
-	hint:SetText("Share: click Copy, then press Ctrl+C. Import: paste a share line here, click Load, and confirm if prompted.")
+	hint:SetWidth(506)
+	hint:SetText("Copy share selects the current sequence. Press Ctrl+C to copy or Ctrl+V here to paste.")
 
 	local box = CreateFrame("EditBox", nil, frame)
 	box:SetPoint("TOPLEFT", 12, -60)
-	box:SetPoint("BOTTOMRIGHT", -12, 70)
+	box:SetPoint("BOTTOMRIGHT", -12, 106)
 	box:SetMultiLine(true)
 	box:SetAutoFocus(false)
 	box:SetFont(FONT, 11, "")
@@ -6325,22 +6788,56 @@ function UI:BuildMakerShare()
 	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 	-- Editing the box abandons a pending question: the next Load reads the text
 	-- that is there now, and asks again if it would still replace something.
-	box:SetScript("OnTextChanged", function() self:ResetMakerShareLoad() end)
+	box:SetScript("OnTextChanged", function() self:RefreshMakerSharePreview() end)
+
+	local previewPane = CreateFrame("Frame", nil, frame)
+	previewPane:SetPoint("TOPLEFT", 12, -208)
+	previewPane:SetPoint("TOPRIGHT", -12, -208)
+	previewPane:SetHeight(35)
+	local preview = Text(previewPane, 11, TEXT)
+	preview:SetPoint("TOPLEFT")
+	preview:SetWidth(474)
+	self.makerSharePreview = preview
+	local function showMissing(button)
+		GameTooltip:SetOwner(button, "ANCHOR_LEFT")
+		GameTooltip:SetText("Unavailable saved macros", 1, 1, 1)
+		for _, entry in ipairs(self.makerShareMissing or {}) do
+			GameTooltip:AddLine(entry, unpack(MUTED))
+		end
+		GameTooltip:Show()
+	end
+	local missingButton = self:MakeButton(previewPane, "Unavailable", 24, showMissing)
+	missingButton:SetPoint("TOPRIGHT")
+	missingButton:SetActionIcon(glyph("info"))
+	missingButton:SetScript("OnEnter", showMissing)
+	missingButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	missingButton:Hide()
+	self.makerShareMissingButton = missingButton
 
 	local status = Text(frame, 10, MUTED)
 	status:SetPoint("BOTTOMLEFT", 12, 40)
-	status:SetWidth(406)
+	status:SetWidth(506)
 	status:SetText("")
 
-	local copy = self:MakeButton(frame, "Copy", 78, function() self:CopyMakerShare() end)
+	local copy = self:MakeButton(frame, "Copy share", 98, function() self:CopyMakerShare() end)
 	copy:SetPoint("BOTTOMLEFT", 12, 8)
+	local clear = self:MakeButton(frame, "Clear", 68, function()
+		box:SetText("")
+		self:RefreshMakerSharePreview()
+		box:SetFocus()
+	end)
+	clear:SetPoint("LEFT", copy, "RIGHT", 6, 0)
 
-	local load = self:MakeButton(frame, "Load", 78, function() self:LoadMakerShare() end)
-	load:SetPoint("LEFT", copy, "RIGHT", 8, 0)
+	local load = self:MakeButton(frame, "Replace current", 132, function() self:LoadMakerShare() end)
+	load:SetPoint("LEFT", clear, "RIGHT", 6, 0)
 	self.makerShareLoad = load
+	local newDraft = self:MakeButton(frame, "New draft", 100, function() self:LoadMakerShareDraft() end)
+	newDraft:SetPoint("LEFT", load, "RIGHT", 6, 0)
+	Primary(newDraft)
 
-	local close = self:MakeButton(frame, "Close", 78, function() frame:Hide() end)
+	local close = self:MakeButton(frame, "Close", 74, function() frame:Hide() end)
 	close:SetPoint("BOTTOMRIGHT", -12, 8)
+	frame:SetScript("OnHide", function() box:ClearFocus() end)
 
 	self.makerShare = frame
 	self.makerShareBox = box
@@ -6356,6 +6853,7 @@ function UI:ShareMaker()
 	local text = MV:ExportMakerString(maker)
 
 	self.makerShareBox:SetText(text)
+	self:RefreshMakerSharePreview()
 	self.makerShareBox:SetFocus()
 	self.makerShareBox:HighlightText()
 	self.makerShareStatus:SetText(("%d %s, %d characters - selected, press Ctrl+C."):format(
@@ -6373,6 +6871,7 @@ function UI:CopyMakerShare()
 	self:ResetMakerShareLoad()
 	local text = MV:ExportMakerString()
 	box:SetText(text)
+	self:RefreshMakerSharePreview()
 	box:SetFocus()
 	box:HighlightText()
 	self.makerShareStatus:SetText(("%d characters - press Ctrl+C to copy."):format(#text))
@@ -6385,7 +6884,58 @@ end
 -- so the question can only be answered by pressing it again.
 function UI:ResetMakerShareLoad()
 	self.makerSharePending = nil
-	if self.makerShareLoad then self.makerShareLoad:SetLabel("Load") end
+	if self.makerShareLoad then self.makerShareLoad:SetLabel("Replace current") end
+end
+
+function UI:RefreshMakerSharePreview()
+	self:ResetMakerShareLoad()
+	local text = MV.trim(self.makerShareBox:GetText())
+	local spec, why = MV:ReadMakerString(text)
+	self.makerShareStatus:SetText("")
+	self.makerShareMissing = nil
+	self.makerShareMissingButton:Hide()
+	self.makerSharePreview:SetTextColor(unpack(spec and TEXT or MUTED))
+	if not spec then
+		self.makerSharePreview:SetText(text == "" and "Paste a sequence to preview its contents." or why)
+		return
+	end
+	local spells, items = 0, 0
+	local missing = {}
+	for _, step in ipairs(spec.steps) do
+		if step.kind == "spell" then
+			spells = spells + 1
+		elseif step.kind == "item" then
+			items = items + 1
+		elseif step.kind == "macro" and not MV:MakerFindMacro(step.value, step.scope) then
+			missing[#missing + 1] = ("%s (%s)"):format(step.value,
+				step.scope == "char" and "character" or step.scope == "account" and "account" or "any scope")
+		end
+	end
+	local function quantity(count, noun)
+		return ("%d %s%s"):format(count, noun, count == 1 and "" or "s")
+	end
+	self.makerSharePreview:SetText(("%s  ·  %s  ·  %s  ·  %s  ·  %s\nNew draft name  %s"):format(
+		spec.name, spec.mode == "sequence" and "Sequence" or "Priority", quantity(#spec.steps, "step"),
+		quantity(spells, "spell"), quantity(items, "item"), MV:MakerImportLabel(spec.name)))
+	if #missing > 0 then
+		self.makerShareMissing = missing
+		self.makerShareMissingButton:Show()
+		local extra = #missing > 2 and (" and %d more"):format(#missing - 2) or ""
+		self.makerShareStatus:SetText(("Unavailable  %s%s"):format(table.concat(missing, ", ", 1, math.min(#missing, 2)), extra))
+		self.makerShareStatus:SetTextColor(unpack(ACCENT))
+	end
+end
+
+function UI:LoadMakerShareDraft()
+	local ok, label = MV:ImportMakerAsDraft(self.makerShareBox:GetText())
+	if not ok then
+		self.makerShareStatus:SetText(label)
+		self.makerShareStatus:SetTextColor(unpack(CORAL))
+		return
+	end
+	self.makerShare:Hide()
+	self:FinishMakerDraftChange()
+	self:SetStatus(("Imported as %s."):format(label), false, "success")
 end
 
 function UI:LoadMakerShare()

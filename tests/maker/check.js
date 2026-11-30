@@ -845,13 +845,13 @@ check("the documented twelve client tools are twelve", #MV.TOOLS == 12, #MV.TOOL
 check("the documented 16-character name limit is 16", MV.MAX_NAME == 16, MV.MAX_NAME)
 check("the documented 255-character body limit is 255", MV.MAX_BODY == 255, MV.MAX_BODY)
 check("the documented 12-step maker cap is 12", MV.MAKER_MAX_STEPS == 12, MV.MAKER_MAX_STEPS)
-check("the documented 26 ready-made macros are 26", #MV.LIBRARY == 26, #MV.LIBRARY)
+check("the general library includes 30 additional recipes", #MV.LIBRARY == 56, #MV.LIBRARY)
 local groups = {}
 for _, entry in ipairs(MV.LIBRARY) do
   groups[entry.group] = (groups[entry.group] or 0) + 1
 end
-check("the library splits into the documented 10 / 11 / 5",
-  groups.Targeting == 10 and groups.Utility == 11 and groups.Development == 5,
+check("new general recipes are available through Targeting and Utility",
+  groups.Targeting == 25 and groups.Utility == 26 and groups.Development == 5,
   tostring(groups.Targeting) .. "/" .. tostring(groups.Utility) .. "/" .. tostring(groups.Development))
 
 do
@@ -860,8 +860,9 @@ do
   check("the class library ships all nine Forever class packs", #MV.CLASS_MACRO_PACKS == 9)
   for _, pack in ipairs(MV.CLASS_MACRO_PACKS) do
     UnitClass = function() return pack.label, pack.id end
-    check(pack.label .. " resolves to its pack of 12 presets",
-      MV:PlayerClassMacroPack() == pack and #pack.presets == 12)
+    local count = pack.id == "WARRIOR" and 14 or 13
+    check(pack.label .. " resolves to its expanded preset pack",
+      MV:PlayerClassMacroPack() == pack and #pack.presets == count)
     for _, preset in ipairs(pack.presets) do
       check(preset.class .. " / " .. preset.label .. " fits and is distinct",
         preset.classToken == pack.id and not ids[preset.id] and not labels[preset.label:lower()]

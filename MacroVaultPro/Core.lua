@@ -12,9 +12,9 @@ ADDON_NAME = ADDON_NAME or "MacroVaultPro"
 MV = MV or _G.MacroVaultPro or {}
 _G.MacroVaultPro = MV
 
-MV.VERSION = "1.0.3.107"
+MV.VERSION = "1.0.3.109"
 -- Printed by /mvpro selftest so a report says which copy of the files is loaded.
-MV.BUILD = "2026-11-30ah"
+MV.BUILD = "2026-11-30aj"
 
 -- Drag bookkeeping for /mvpro diag. A counter is bumped by the path that
 -- actually started or finished the drag, so a retest report can say which of
@@ -1582,6 +1582,23 @@ function MV:RemoveMakerStep(position)
 	return true
 end
 
+function MV:DuplicateMakerStep(position)
+	local steps = self:GetMaker().steps
+	local copy = copyMakerStep(self, steps[position])
+	if not copy or #steps >= self.MAKER_MAX_STEPS then return false end
+	table.insert(steps, position + 1, copy)
+	self:SaveMaker()
+	return true
+end
+
+function MV:ResetMakerStepTargeting(position)
+	local step = self:GetMaker().steps[position]
+	if not step or step.kind == "macro" then return false end
+	step.target, step.conditions = nil, nil
+	self:SaveMaker()
+	return true
+end
+
 function MV:ClearMakerSteps()
 	local maker = self:GetMaker()
 	maker.steps = {}
@@ -2010,6 +2027,27 @@ function MV:ImportMakerString(text)
 
 	local count, missing = self:ApplyMakerString(spec)
 	return true, count, missing
+end
+
+function MV:MakerImportLabel(name)
+	local drafts = makerDrafts()
+	local label = name .. " import"
+	local suffix = 2
+	while drafts[label:lower()] do
+		label = ("%s import %d"):format(name, suffix)
+		suffix = suffix + 1
+	end
+	return label
+end
+
+function MV:ImportMakerAsDraft(text)
+	local spec, why = self:ReadMakerString(text)
+	if not spec then return false, why end
+	local label = self:MakerImportLabel(spec.name)
+	local created, reason = self:NameMakerDraft(label, "new")
+	if not created then return false, reason end
+	self:ApplyMakerString(spec)
+	return true, label
 end
 
 -- Creates the real macro, or updates the one this sequence made last time.
@@ -2690,6 +2728,9 @@ SlashCmdList["MACROVAULTPRO"] = function(msg)
 		MV:Toggle()
 	elseif msg == "welcome" then
 		MV.UI:ShowWelcome(true)
+	elseif msg == "go" then
+		MV.UI:Show()
+		MV.UI:OpenNavigation()
 	elseif msg == "macros" or msg == "maker" or msg == "tools" or msg == "library" or msg == "editor" or msg == "sheet" then
 		MV:Open(msg)
 	elseif msg == "selftest" or msg == "test" then
@@ -2715,6 +2756,6 @@ SlashCmdList["MACROVAULTPRO"] = function(msg)
 			MV:Print("Window position reset.")
 		end
 	else
-		MV:Print("Usage: /mvpro  |  /mvpro welcome  |  /mvpro macros  |  /mvpro maker  |  /mvpro tools  |  /mvpro library  |  /mvpro editor  |  /mvpro sheet  |  /mvpro undo  |  /mvpro minimap  |  /mvpro selftest  |  /mvpro diag  |  /mvpro errors  |  /mvpro reset")
+		MV:Print("Use /mvpro go to find a tab. Other commands: /mvpro undo, minimap, selftest, diag, errors, reset.")
 	end
 end
