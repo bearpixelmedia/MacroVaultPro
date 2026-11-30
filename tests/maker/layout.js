@@ -45,13 +45,20 @@ local function region(kind, name, parent)
   function r:GetWidth() return r.width end
   function r:GetHeight() return r.height end
   function r:GetParent() return r.parent end
+  function r:SetParent(parent) r.parent = parent end
+  function r:GetScale() return r.scale or 1 end
+  function r:SetScale(scale) r.scale = scale end
   function r:GetName() return r.name end
   function r:SetName(n) r.name = n end
   function r:GetObjectType() return r.kind end
   function r:IsShown() return r.shown end
   function r:IsVisible() return r.shown end
   function r:Show() r.shown = true end
-  function r:Hide() r.shown = false end
+  function r:Hide()
+    if not r.shown then return end
+    r.shown = false
+    if r.scripts.OnHide then r.scripts.OnHide(r) end
+  end
   function r:SetScript(key, fn) r.scripts[key] = fn end
   function r:RegisterForClicks(...) r.clickButtons = { ... } end
   function r:RegisterForDrag(...) r.dragButtons = { ... } end
@@ -1403,7 +1410,33 @@ do
   UI:SwitchTab("macros")
   check("leaving Maker closes its pickup grid", not grid:IsShown())
   UI:SwitchTab("maker")
+  UI:OpenMakerConditions(1, UI.makerRows[1])
+  local conditionStep = UI.makerCondStep
+  GamepadMainActionBarFrame = CreateFrame("Frame", nil, UIParent)
   UI.makerPrimary.scripts.OnClick()
+  check("Gamepad pickup exposes the entire action bar and keeps the grid draggable",
+    grid:IsShown() and not UI.frame:IsShown() and grid:GetParent() == UIParent
+      and grid.points[#grid.points].point == "TOP" and grid.hint:GetText():find("Gamepad slot", 1, true))
+  grid:Hide()
+  check("closing the standalone pickup grid restores Maker and its selected Conditions",
+    not grid:IsShown() and UI.frame:IsShown() and UI.makerCondStep == conditionStep)
+  UI.makerPrimary.scripts.OnClick()
+  MV:Toggle()
+  check("the addon toggle dismisses standalone pickup without reopening Maker",
+    not grid:IsShown() and not UI.frame:IsShown())
+  UI:Show("maker")
+  UI.makerPrimary.scripts.OnClick()
+  grid.slots[1].scripts.OnDragStart(grid.slots[1])
+  cursor = nil
+  grid.slots[1].scripts.OnDragStop(grid.slots[1])
+  check("a completed Gamepad drop keeps Maker closed and clears the pickup grid",
+    picked == built.index and not grid:IsShown() and not UI.frame:IsShown() and not UI.pickupHint:IsShown())
+  GamepadMainActionBarFrame:Hide()
+  UI:Show("maker")
+  picked = nil
+  UI.makerPrimary.scripts.OnClick()
+  check("the regular bar uses the grid attached to Maker",
+    grid:GetParent() == UI.frame and grid.points[#grid.points].rel == UI.makerPrimary and UI.frame:IsShown())
   MV:SetMakerStepTarget(1, "mouseover")
   grid.slots[1].scripts.OnDragStart(grid.slots[1])
   check("changing the draft before dragging closes the pickup grid and requires a rebuild",

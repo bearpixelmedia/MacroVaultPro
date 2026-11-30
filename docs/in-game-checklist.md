@@ -1,11 +1,11 @@
-# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.99)
+# MacroVaultPro in-game check — 1.0.3 (through local build 1.0.3.101)
 
-Installed build: **MacroVaultPro 1.0.3.99**, stamp `[2026-11-29at]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
+Installed build: **MacroVaultPro 1.0.3.101**, stamp `[2026-11-30ab]`. **One Button Pad 0.1.1**, stamp `[2026-11-28a]`, is a separate addon checked in section 5 of the same reload. Tick what passes. For anything clipped, overlapping, or refused, note the section and exact text.
 
 ## 0. You are on the new build
 
 - [ ] `/reload`
-- [ ] `/mvpro selftest` reports `1.0.3.99`, build `2026-11-29at`, interface `16001`.
+- [ ] `/mvpro selftest` reports `1.0.3.101`, build `2026-11-30ab`, interface `16001`.
 - [ ] Open `/mvpro errors` with a saved external Lua error. Check that the source name appears under **Other or unknown sources**. Verify that a fresh external error stays in that section and that its message and traceback are readable.
 - [x] Verify the new vault mark in the addon list, on the minimap, in the window header, and on Welcome. Click the minimap icon to open the window.
 - [ ] Pick up a saved macro. Check that the banner names it while it is on the cursor and clears after you place or cancel it. Reopen the window and verify the pickup instruction has cleared.
@@ -99,6 +99,7 @@ Installed build: **MacroVaultPro 1.0.3.99**, stamp `[2026-11-29at]`. **One Butto
 - [ ] Build a sequence, change a step, and confirm the gold button offers Rebuild macro. Rebuild and verify pickup works in the same slot.
 - [x] Click **Pick up** and verify that the full action grid opens above the preview with the built macro selected. Click a second saved icon and check that the selection changes while the cursor stays empty. Drag the built icon onto an empty standard action-bar slot and verify the correct macro lands there. Restore the slot after testing.
 - [x] Reopen the action grid and change the Maker draft. Confirm the grid closes and **Rebuild macro** becomes the primary action.
+- [x] With WoW's Gamepad UI enabled, select a spell in Maker to open its Conditions and click **Pick up**. The controller slots and quest waypoint should stay clear. Close the grid to return to the same Conditions. Reopen the grid and drag the built icon to an empty LT or LT+RT slot. Restore the slot after testing.
 
 ## Editor, search, and pickup
 

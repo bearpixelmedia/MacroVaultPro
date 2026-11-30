@@ -738,11 +738,13 @@ function UI:Build()
 		self:CancelMacroDelete()
 		self:CancelDrag()
 		self.sheetPlacement = nil
-		if self.makerCondPopup then self.makerCondPopup:Hide() end
 		if self.makerShare then self.makerShare:Hide() end
 		if self.makerBlockDialog then self.makerBlockDialog:Hide() end
-		if self.makerPickupGrid then self.makerPickupGrid:Hide() end
-		self.makerCondStep = nil
+		if not (self.makerPickupGrid and self.makerPickupGrid.returnToMaker) then
+			if self.makerCondPopup then self.makerCondPopup:Hide() end
+			if self.makerPickupGrid then self.makerPickupGrid:Hide() end
+			self.makerCondStep = nil
+		end
 	end)
 
 	tinsert(UISpecialFrames, "MacroVaultProFrame")
@@ -967,6 +969,7 @@ end
 
 function UI:Show(tab)
 	self:Build()
+	if self.makerPickupGrid and self.makerPickupGrid.returnToMaker then self.makerPickupGrid:Hide() end
 	if not self.frame:IsShown() then
 		self.frame:Show()
 	end
@@ -1288,7 +1291,9 @@ end
 function UI:Feedback(cue, preview)
 	local effect = FEEDBACK[cue]
 	local db = MacroVaultProDB
-	if not effect or not db or not (self.frame and self.frame:IsShown()) then return end
+	local windowOpen = (self.frame and self.frame:IsShown())
+		or (self.makerPickupGrid and self.makerPickupGrid:IsShown())
+	if not effect or not db or not windowOpen then return end
 	local now = GetTime and GetTime()
 	if not now then return end
 	local sound, rumble = "off", "off"
@@ -1332,6 +1337,11 @@ function UI:SetStatus(message, isError, cue)
 	if cue then self:Feedback(cue) end
 end
 
+local function gamepadBarVisible()
+	local bar = GamepadMainActionBarFrame
+	return bar and bar:IsVisible()
+end
+
 function UI:BuildPickupHint()
 	local hint = CreateFrame("Frame", nil, UIParent)
 	hint:SetSize(380, 58)
@@ -1345,9 +1355,8 @@ function UI:BuildPickupHint()
 	hint.title = Text(hint, 17, TEXT)
 	hint.title:SetPoint("TOPLEFT", 57, -9)
 	hint.title:SetPoint("RIGHT", -12, 0)
-	local instructions = Text(hint, 13, MUTED)
-	instructions:SetPoint("TOPLEFT", hint.title, "BOTTOMLEFT", 0, -3)
-	instructions:SetText("Click an empty action-bar slot to place it.")
+	hint.instructions = Text(hint, 13, MUTED)
+	hint.instructions:SetPoint("TOPLEFT", hint.title, "BOTTOMLEFT", 0, -3)
 	hint:Hide()
 	self.pickupHint = hint
 	-- Forever does not expose CURSOR_UPDATE. OnUpdate runs only while the banner is visible.
@@ -1369,6 +1378,9 @@ function UI:FinishMacroPickup(macro)
 		hint.macroIndex = macro.index
 		hint.icon:SetTexture(macro.icon or 134400)
 		hint.title:SetText(macro.name .. " on your cursor")
+		hint.instructions:SetText(gamepadBarVisible()
+			and "Click an empty slot in the LT group to place it."
+			or "Click an empty action-bar slot to place it.")
 		hint:Show()
 	end
 end
@@ -5585,11 +5597,12 @@ function UI:MakerPickupProblem(maker, body, problems)
 end
 
 local PICKUP_COLUMNS, PICKUP_ROWS, PICKUP_TILE, PICKUP_GAP = 6, 3, 46, 8
+local PICKUP_HINT = "Select an icon, then drag it to your bar."
+local GAMEPAD_PICKUP_HINT = "Drag an icon to an empty Gamepad slot."
 
 function UI:BuildMakerPickupGrid()
 	local frame = CreateFrame("Frame", "MacroVaultProPickupGrid", self.frame)
 	frame:SetSize(344, 282)
-	frame:SetPoint("BOTTOMRIGHT", self.makerPrimary, "TOPRIGHT", 0, 8)
 	-- Maker's window is already DIALOG, with nested inspector frames above its base level.
 	frame:SetFrameStrata("FULLSCREEN_DIALOG")
 	frame:SetClampedToScreen(true)
@@ -5603,10 +5616,9 @@ function UI:BuildMakerPickupGrid()
 	close:SetPoint("TOPRIGHT", -10, -8)
 	AttachTooltip(close, "Close", {}, "ANCHOR_LEFT")
 
-	local hint = Text(frame, 14, MUTED)
-	hint:SetPoint("TOPLEFT", 14, -45)
-	hint:SetPoint("RIGHT", -14, 0)
-	hint:SetText("Select an icon, then drag it to your bar.")
+	frame.hint = Text(frame, 14, MUTED)
+	frame.hint:SetPoint("TOPLEFT", 14, -45)
+	frame.hint:SetPoint("RIGHT", -14, 0)
 
 	frame.slots = {}
 	for position = 1, PICKUP_COLUMNS * PICKUP_ROWS do
@@ -5631,6 +5643,7 @@ function UI:BuildMakerPickupGrid()
 			local macro = button.pressedMacro or button.macro
 			button.pressedMacro = nil
 			if frame:IsShown() and macro then
+				frame.hint:SetText(frame.returnToMaker and GAMEPAD_PICKUP_HINT or PICKUP_HINT)
 				self:MakerRun("start pickup drag", function(ui)
 					button.dragMacro = ui:DragMakerPickupMacro(macro)
 				end)
@@ -5641,8 +5654,9 @@ function UI:BuildMakerPickupGrid()
 			button.dragMacro = nil
 			if macro then
 				local function finish()
-					frame:Hide()
+					frame.returnToMaker = nil
 					self:MakerRun("finish pickup drag", self.FinishMacroPickup, macro)
+					frame:Hide()
 				end
 				-- The bar receives the release before Maker closes its drag source.
 				if C_Timer and C_Timer.After then C_Timer.After(0, finish) else finish() end
@@ -5679,6 +5693,10 @@ function UI:BuildMakerPickupGrid()
 			slot.pressedMacro, slot.dragMacro = nil, nil
 		end
 		GameTooltip:Hide()
+		if frame.returnToMaker then
+			frame.returnToMaker = nil
+			self.frame:Show()
+		end
 	end)
 	self.makerPickupGrid = frame
 	return frame
@@ -5756,12 +5774,28 @@ function UI:OpenMakerPickupGrid()
 	frame.page, frame.selected = 1, nil
 	self:RefreshMakerPickupGrid(MV:GetMacro(maker.macroIndex))
 	GameTooltip:Hide()
+	frame:ClearAllPoints()
+	if gamepadBarVisible() then
+		-- The main window overlaps the Gamepad bar. Keep only the drag source open.
+		frame:SetParent(UIParent)
+		frame:SetScale(self.frame:GetScale())
+		frame:SetPoint("TOP", UIParent, "TOP", 226, -160)
+		frame.returnToMaker = true
+		self.frame:Hide()
+	else
+		frame:SetParent(self.frame)
+		frame:SetScale(1)
+		frame:SetPoint("BOTTOMRIGHT", self.makerPrimary, "TOPRIGHT", 0, 8)
+	end
+	frame.hint:SetText(frame.returnToMaker and GAMEPAD_PICKUP_HINT or PICKUP_HINT)
 	frame:Show()
 end
 
 function UI:DragMakerPickupMacro(macro)
 	if self:CursorHoldsSomething() then
-		self:SetStatus("Place or clear what is on your cursor first.", true, "blocked")
+		local message = "Place or clear what is on your cursor first."
+		self.makerPickupGrid.hint:SetText(message)
+		self:SetStatus(message, true, "blocked")
 		return
 	end
 	local maker = MV:GetMaker()
@@ -5776,12 +5810,16 @@ function UI:DragMakerPickupMacro(macro)
 	local current = MV:GetMacro(macro.index)
 	if not sameMacro(macro, current) then
 		self:RefreshMaker()
-		self:SetStatus("That macro changed. Select its current icon before dragging.", true, "blocked")
+		local message = "Macro changed. Drag its current icon."
+		self.makerPickupGrid.hint:SetText(message)
+		self:SetStatus(message, true, "blocked")
 		return
 	end
 	local ok, pickupError = MV:Pickup(current.index)
 	if not ok then
-		self:SetStatus(pickupError or "Could not pick up that macro.", true, "blocked")
+		local message = pickupError or "Could not pick up that macro."
+		self.makerPickupGrid.hint:SetText(message)
+		self:SetStatus(message, true, "blocked")
 		return
 	end
 

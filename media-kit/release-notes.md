@@ -17,6 +17,14 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.101
+
+- Maker's Gamepad pickup grid leaves the quest waypoint clear. Close the grid to return to the same Conditions panel.
+
+## 1.0.3.100
+
+- Maker opens the pickup grid above the action bars in Gamepad UI. Drag a macro icon to an empty slot, or close the grid to return to Maker.
+
 ## 1.0.3.99
 
 - Maker keeps the pickup icon available through mouse release so the action bar can receive the drop. If the macro stays on your cursor, the pickup banner names it.
