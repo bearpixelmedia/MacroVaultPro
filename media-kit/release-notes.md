@@ -17,6 +17,19 @@ Describe what the addon does, not how a client feature is expected to behave.
 Anything that depends on client behaviour the addon has not been tested against
 in game stays out until it has been.
 
+## 1.0.3.107
+
+- Made the Maker drafts guidance fit on one line above the list.
+- Use **Drafts** in Maker to start, duplicate, rename, or switch between builds on this character. Your existing draft is in **Shared workbench**.
+- Use **Copy Shared** to fill an empty character Sheet with the macros available to you. One Undo reverses the copy.
+- Maker checks for an existing macro before creating or renaming an output with the same name and scope.
+
+## 1.0.3.106
+
+- Use **Drafts** in Maker to start, duplicate, rename, or switch between builds on this character. Your existing draft is in **Shared workbench**.
+- Use **Copy Shared** to fill an empty character Sheet with the macros available to you. One Undo reverses the copy.
+- Maker checks for an existing macro before creating or renaming an output with the same name and scope.
+
 ## 1.0.3.105
 
 - Sheet has a **Shared** layout and a separate **This character** layout. Your existing layout is under Shared, and each layout keeps its own Undo.

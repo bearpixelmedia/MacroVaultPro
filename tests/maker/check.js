@@ -977,6 +977,80 @@ check("picking a macro up is refused in combat",
   pOk == false and tostring(pErr):find("combat") ~= nil, tostring(pErr))
 check("no macro write reaches the client in combat", writes == 0, writes)
 
+do
+  local client, nextIndex, updates = {}, 7, 0
+  MacroVaultProDB, MacroVaultProCharacterDB, MV.maker = {}, nil, nil
+  function MV:GetMacro(index) return client[index] end
+  function MV:GetMacros()
+    local macros = {}
+    for _, macro in pairs(client) do macros[#macros + 1] = macro end
+    return macros
+  end
+  function MV:CreateMacro(name, body, icon, perChar)
+    local index = nextIndex
+    client[index] = { index = index, name = name, body = body, icon = icon, scope = perChar and "char" or "account" }
+    nextIndex = nextIndex + 1
+    return index
+  end
+  function MV:UpdateMacro(index, name, body, icon)
+    local macro = client[index]
+    macro.name, macro.body, macro.icon = name, body, icon
+    updates = updates + 1
+    return index
+  end
+
+  MV:AddMakerStep("spell", "Fireball", 135812)
+  check("the legacy workbench is still active and builds its original output",
+    MV:ActiveMakerDraft() == "" and MV:BuildMakerMacro() == 7)
+  check("a named new draft opens empty and leaves the workbench saved",
+    MV:NameMakerDraft("Farm", "new") and #MV:GetMaker().steps == 0 and #MacroVaultProDB.maker.steps == 1)
+  MV:AddMakerStep("spell", "Frostbolt", 116)
+  local conflict, conflictWhy = MV:BuildMakerMacro()
+  check("drafts cannot recreate or overwrite a same-name output in the same scope",
+    not conflict and conflictWhy:find("already exists") and nextIndex == 8 and updates == 0)
+  MV:GetMaker().name = "Farm rotation"
+  MV:SetMakerMode("sequence")
+  MV:GetMaker().resets.seconds = true
+  MV:GetMaker().resetSeconds = 5
+  local farm = MV:BuildMakerMacro()
+  check("a draft has its own WoW macro and saves its own build recipe", farm == 8
+    and MV:GetMaker().builtRecipe == MV:ExportMakerString())
+  check("a draft duplicate gets the settings and steps without the output association",
+    MV:NameMakerDraft("Farm copy", "duplicate") and MV:GetMaker().steps[1].value == "Frostbolt"
+    and MV:GetMaker().mode == "sequence" and MV:GetMaker().resetSeconds == 5
+    and MV:GetMaker().resets.seconds and not MV:GetMaker().macroIndex)
+  MV:GetMaker().resets.seconds = nil
+  MV:GetMaker().steps[1].conditions = { "harm" }
+  check("draft names are unique and invalid input does not switch the open draft",
+    not MV:NameMakerDraft(" FARM ", "duplicate") and not MV:NameMakerDraft("", "new")
+    and MV:ActiveMakerDraft() == "farm copy")
+  check("renaming a draft keeps the copied sequence and WoW macro name",
+    MV:NameMakerDraft("Farm backup", "rename") and MV:GetMaker().name == "Farm rotation"
+    and MV:MakerStepHasCondition(MV:GetMaker().steps[1], "harm"))
+  check("opening the original reuses its output and restores independent settings",
+    MV:SwitchMakerDraft("farm") and MV:GetMaker().resets.seconds
+    and not MV:MakerStepHasCondition(MV:GetMaker().steps[1], "harm") and MV:GetMaker().macroIndex == farm)
+
+  client[12], client[8] = client[8], nil
+  client[12].index = 12
+  check("a renumbered output can still be picked up through its exact identity",
+    MV:FindMakerOutput(MV:GetMaker()).index == 12)
+  MV:AddMakerStep("spell", "Fireball", 135812)
+  local moved = MV:BuildMakerMacro()
+  check("rebuild edits the relocated output without creating a second native macro",
+    moved == 12 and nextIndex == 9 and updates == 1 and MV:GetMaker().macroIndex == 12)
+  local firstCharacter = MacroVaultProCharacterDB
+  MacroVaultProCharacterDB, MV.maker = nil, nil
+  check("another character opens the old workbench and has no private drafts",
+    #MV:ListMakerDrafts() == 1 and MV:ActiveMakerDraft() == "" and MV:GetMaker().steps[1].value == "Fireball")
+  MacroVaultProCharacterDB, MV.maker = firstCharacter, nil
+  check("reload restores the active draft and correct relocated output",
+    MV:ActiveMakerDraft() == "farm" and MV:GetMaker().macroIndex == 12 and #MV:GetMaker().steps == 2)
+  check("removing a draft returns to the shared workbench and keeps the native output",
+    not MV:RemoveMakerDraft("wrong") and MV:RemoveMakerDraft("farm") and not MV:SwitchMakerDraft("farm")
+    and MV:ActiveMakerDraft() == "" and client[12] and #MV:GetMaker().steps == 1)
+end
+
 return table.concat(log, NL) .. NL .. (FAILED and "RESULT FAIL" or "RESULT PASS")
 `;
 

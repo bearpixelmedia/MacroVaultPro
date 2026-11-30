@@ -1652,6 +1652,21 @@ do
   UI:UndoSheet()
   check("undoing in a character layout leaves Shared untouched",
     UI:SheetCount() == 0 and MacroVaultProDB.sheet == sharedSaved)
+  local importSource = {
+    [7] = { name = wideMacro.name, scope = wideMacro.scope },
+    [8] = { name = "Unknown character macro", scope = "char" },
+  }
+  MacroVaultProDB.sheet = importSource
+  UI:RefreshSheet()
+  check("Copy Shared appears on an empty character Sheet", UI.sheetCopyButton:IsShown())
+  UI.sheetCopyButton.scripts.OnClick()
+  check("copy preserves slot numbers and skips unavailable macros",
+    UI:SheetCount() == 1 and UI:GetSheet()[7].name == wideMacro.name and not UI:GetSheet()[8]
+    and importSource[8] and not UI.sheetCopyButton:IsShown() and not UI:CopySharedSheet())
+  UI:UndoSheet()
+  check("Undo reverses the entire copy without editing the shared slots",
+    UI:SheetCount() == 0 and MacroVaultProDB.sheet == importSource)
+  MacroVaultProDB.sheet = sharedSaved
   UI:DropOnSlot(36, { macro = wideMacro })
   local firstCharacter = MacroVaultProCharacterDB
   MacroVaultProCharacterDB = nil
@@ -1797,6 +1812,36 @@ do
   UI:ShowWelcome()
   check("unchecking re-enables the next startup welcome",
     welcome:IsShown() and MacroVaultProDB.welcomeHidden == nil)
+end
+
+do
+  UI:Show("maker")
+  UI.makerDraftButton.scripts.OnClick()
+  local dialog = UI.makerDraftDialog
+  check("Drafts opens from Maker and selects the shared workbench",
+    dialog and dialog:IsShown() and dialog.list.items[1].name == "Shared workbench"
+    and dialog.list.selectedKey == "" and not dialog.rename:IsShown())
+  UI:BeginMakerDraftName("new")
+  dialog.input:SetText("UI test draft")
+  dialog.submit.scripts.OnClick()
+  check("Create opens the new draft and closes the chooser",
+    not dialog:IsShown() and MV:ActiveMakerDraft() == "ui test draft" and #MV:GetMaker().steps == 0)
+  MV:AddMakerStep("spell", "Fireball", 135812)
+  UI:OpenMakerDrafts()
+  check("the chooser highlights the open draft and shows its step count",
+    dialog.list.rows[2].tag:GetText() == "1 step · Open" and dialog.list.selectedKey == "ui test draft")
+  dialog.remove.scripts.OnClick()
+  check("Remove asks for confirmation without altering the current draft",
+    dialog.removing == "ui test draft" and #MV:GetMaker().steps == 1)
+  UI.tabs.library.scripts.OnClick()
+  check("leaving Maker closes the draft chooser", not dialog:IsShown())
+  UI.tabs.maker.scripts.OnClick()
+  UI.makerDraftButton.scripts.OnClick()
+  check("reopening drafts cancels the previous confirmation", not dialog.removing)
+  dialog.remove.scripts.OnClick()
+  dialog.remove.scripts.OnClick()
+  check("confirming removal switches back to the shared workbench",
+    not dialog:IsShown() and MV:ActiveMakerDraft() == "" and #MV:ListMakerDrafts() == 1)
 end
 
 return table.concat(log, NL) .. NL .. (FAILED and "RESULT FAIL" or "RESULT PASS")

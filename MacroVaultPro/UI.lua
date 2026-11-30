@@ -740,6 +740,7 @@ function UI:Build()
 		self.sheetPlacement = nil
 		if self.makerShare then self.makerShare:Hide() end
 		if self.makerBlockDialog then self.makerBlockDialog:Hide() end
+		if self.makerDraftDialog then self.makerDraftDialog:Hide() end
 		if not (self.makerPickupGrid and self.makerPickupGrid.returnToMaker) then
 			if self.makerCondPopup then self.makerCondPopup:Hide() end
 			if self.makerPickupGrid then self.makerPickupGrid:Hide() end
@@ -1424,6 +1425,7 @@ function UI:SwitchTab(id)
 		if self.makerCondPopup then self.makerCondPopup:Hide() end
 		if self.makerShare then self.makerShare:Hide() end
 		if self.makerBlockDialog then self.makerBlockDialog:Hide() end
+		if self.makerDraftDialog then self.makerDraftDialog:Hide() end
 		if self.makerPickupGrid then self.makerPickupGrid:Hide() end
 		self.makerCondStep = nil
 	end
@@ -3270,6 +3272,39 @@ function UI:GetSheet()
 	return self.sheet
 end
 
+function UI:CopySharedSheet()
+	if self:SheetScope() ~= "char" or self:SheetCount() > 0 then return false end
+	local shared = MacroVaultProDB and MacroVaultProDB.sheet
+	if type(shared) ~= "table" then return false end
+	local copied, skipped, count = {}, 0, 0
+	local macros = self:SheetMap()
+	for position = 1, SHEET_SLOTS do
+		local entry = shared[position]
+		if type(entry) == "table" and entry.name then
+			if macros[sheetKey(entry)] then
+				copied[position] = { name = entry.name, scope = entry.scope }
+				count = count + 1
+			else
+				skipped = skipped + 1
+			end
+		end
+	end
+	if count == 0 then
+		self:SetStatus("Shared has no macros available on this character.", true, "blocked")
+		return false
+	end
+	self:CancelDrag()
+	self.sheetPlacement = nil
+	GameTooltip:Hide()
+	self:SnapshotSheet("copying the Shared layout")
+	self.sheet = copied
+	self:SaveSheet()
+	self:RefreshSheet()
+	self:SetStatus(("Copied %d %s from Shared.%s"):format(count, count == 1 and "slot" or "slots",
+		skipped > 0 and (" Skipped %d unavailable."):format(skipped) or ""), false, "success")
+	return true
+end
+
 function UI:SheetCount()
 	local count = 0
 	for _ in pairs(self:GetSheet()) do count = count + 1 end
@@ -3286,9 +3321,7 @@ function UI:SaveSheet()
 	end
 end
 
--- One level of undo for the two destructive things this tab does: clearing a
--- slot and moving a macro between slots. The snapshot is a plain copy, so what
--- gets restored cannot be changed by anything that happens after it is taken.
+-- The Undo snapshot is independent from later slot changes.
 function UI:CopySheet()
 	local copy = {}
 	for position, entry in pairs(self:GetSheet()) do
@@ -3438,6 +3471,9 @@ function UI:RefreshSheet()
 		local scope = self:SheetScope()
 		self.sheetScopeButtons.shared:SetActive(scope == "shared")
 		self.sheetScopeButtons.char:SetActive(scope == "char")
+		local shared = MacroVaultProDB and MacroVaultProDB.sheet
+		showIf(self.sheetCopyButton, scope == "char" and self:SheetCount() == 0
+			and type(shared) == "table" and next(shared) ~= nil)
 	end
 	if self.sheetPlacementHint then
 		self.sheetPlacementHint:SetText(self.sheetPlacement
@@ -3866,6 +3902,14 @@ function UI:BuildSheetPanel(panel)
 	shared:SetActionIcon(glyph("layers"))
 	AttachTooltip(shared, "Shared", { "Use the Sheet layout shared across your characters." }, "ANCHOR_LEFT")
 	self.sheetScopeButtons = { shared = shared, char = character }
+	local copy = ui:MakeButton(sheetPane, "Copy Shared", 128, function() ui:CopySharedSheet() end)
+	copy:SetPoint("RIGHT", shared, "LEFT", -6, 0)
+	copy:SetActionIcon(glyph("layers"))
+	AttachTooltip(copy, "Copy Shared", {
+		"Fill this empty layout with Shared slots available on this character. Undo reverses the copy.",
+	}, "ANCHOR_LEFT")
+	copy:Hide()
+	self.sheetCopyButton = copy
 
 	local grid = CreateFrame("Frame", nil, sheetPane)
 	grid:SetPoint("TOP", sheetPane, "TOP", 0, -49)
@@ -4045,6 +4089,165 @@ local function makerStepLabel(step)
 		return "Use " .. MV:MakerItemDetails(step.value)
 	end
 	return ("Macro  %s"):format(step.value)
+end
+
+function UI:BuildMakerDraftDialog()
+	local dialog = CreateFrame("Frame", "MacroVaultProDraftsFrame", self.frame)
+	dialog:SetSize(510, 408)
+	dialog:SetPoint("CENTER")
+	dialog:SetFrameStrata("FULLSCREEN_DIALOG")
+	dialog:SetClampedToScreen(true)
+	dialog:EnableMouse(true)
+	dialog:Hide()
+	StylePane(dialog, "sidebar")
+	tinsert(UISpecialFrames, "MacroVaultProDraftsFrame")
+
+	Section(dialog, "Maker drafts")
+	local close = self:MakeButton(dialog, "Close", 26, function() dialog:Hide() end)
+	close:SetPoint("TOPRIGHT", -10, -7)
+	AttachTooltip(close, "Close", {})
+	local hint = Text(dialog, 14, MUTED)
+	hint:SetPoint("TOPLEFT", 14, -48)
+	hint:SetPoint("RIGHT", -14, 0)
+	hint:SetText("Named drafts are saved on this character.")
+
+	local listHost = CreateFrame("Frame", nil, dialog)
+	listHost:SetPoint("TOPLEFT", 14, -77)
+	listHost:SetPoint("BOTTOMRIGHT", -14, 118)
+	dialog.list = self:CreateList(listHost, 43)
+	dialog.list.dragHint = "Click to open this draft."
+
+	local input = self:MakeEditBox(dialog, 302, 30)
+	input:SetPoint("BOTTOMLEFT", 14, 78)
+	input:SetMaxLetters(MV.MAKER_DRAFT_NAME_LIMIT)
+	dialog.input = input
+	dialog.submit = self:MakeButton(dialog, "Create draft", 160, function()
+		self:MakerRun("save draft name", self.CommitMakerDraftName)
+	end)
+	dialog.submit:SetPoint("LEFT", input, "RIGHT", 10, 0)
+	Primary(dialog.submit)
+	input:SetScript("OnEnterPressed", function()
+		self:MakerRun("save draft name", self.CommitMakerDraftName)
+	end)
+	dialog.message = Text(dialog, 13, MUTED)
+	dialog.message:SetPoint("BOTTOMLEFT", 14, 49)
+	dialog.message:SetPoint("RIGHT", -14, 0)
+
+	local previous
+	for _, action in ipairs({
+		{ "New", "new", "plus" }, { "Duplicate", "duplicate", "layers" }, { "Rename", "rename", "icon-note" },
+	}) do
+		local button = self:MakeButton(dialog, action[1], 106, function() self:BeginMakerDraftName(action[2]) end)
+		if previous then button:SetPoint("LEFT", previous, "RIGHT", 6, 0)
+		else button:SetPoint("BOTTOMLEFT", 14, 12) end
+		button:SetActionIcon(glyph(action[3]))
+		previous = button
+		if action[2] == "rename" then dialog.rename = button end
+	end
+	dialog.remove = self:MakeButton(dialog, "Remove", 136, function()
+		self:MakerRun("remove draft", self.ConfirmMakerDraftRemoval)
+	end)
+	dialog.remove:SetPoint("BOTTOMRIGHT", -14, 12)
+	dialog:SetScript("OnHide", function() input:ClearFocus() end)
+	self.makerDraftDialog = dialog
+	return dialog
+end
+
+function UI:OpenMakerDrafts()
+	for _, box in ipairs({ self.makerName, self.makerResetSecondsBox }) do
+		if box:HasFocus() then box:ClearFocus() end
+	end
+	if self.makerShare then self.makerShare:Hide() end
+	if self.makerBlockDialog then self.makerBlockDialog:Hide() end
+	self:CancelDrag()
+	GameTooltip:Hide()
+	local dialog = self.makerDraftDialog or self:BuildMakerDraftDialog()
+	local key = MV:ActiveMakerDraft()
+	dialog.removing, dialog.naming = nil, nil
+	dialog.input:Hide()
+	dialog.submit:Hide()
+	dialog.remove:SetLabel("Remove")
+	showIf(dialog.remove, key ~= "")
+	showIf(dialog.rename, key ~= "")
+	dialog.message:SetText("Each draft has its own steps, settings, and saved output.")
+	dialog.list:ResetScroll()
+	dialog.list:SetItems(MV:ListMakerDrafts(), function(row, item)
+		row.name:SetText(item.name)
+		Skin.SetIcon(row.icon, glyph(item.key == "" and "layers" or "icon-note"))
+		row.tag:SetText(("%d %s%s"):format(item.count, item.count == 1 and "step" or "steps",
+			item.key == key and " · Open" or ""))
+	end, function(item)
+		self:MakerRun("switch draft", self.OpenMakerDraft, item.key)
+	end)
+	dialog.list:SetSelected(key)
+	dialog:Show()
+	dialog:Raise()
+end
+
+function UI:BeginMakerDraftName(action)
+	local dialog = self.makerDraftDialog
+	local _, label = MV:ActiveMakerDraft()
+	dialog.removing, dialog.naming = nil, action
+	dialog.remove:SetLabel("Remove")
+	dialog.submit:SetLabel(action == "rename" and "Save name" or "Create draft")
+	dialog.message:SetText(action == "duplicate" and "The copy needs its own macro name before building."
+		or "The draft name appears here. Set the WoW macro name in the tree.")
+	dialog.input:Show()
+	dialog.submit:Show()
+	dialog.input:SetText(action == "rename" and label or "")
+	dialog.input:SetFocus()
+	dialog.input:HighlightText()
+end
+
+function UI:CommitMakerDraftName()
+	local dialog = self.makerDraftDialog
+	if not dialog or not dialog:IsShown() or not dialog.naming then return end
+	local ok, why = MV:NameMakerDraft(dialog.input:GetText(), dialog.naming)
+	if not ok then dialog.message:SetText(why); return end
+	if dialog.naming == "rename" then
+		dialog:Hide()
+		local _, label = MV:ActiveMakerDraft()
+		self:SetStatus(("Renamed draft to %s."):format(label), false, "success")
+	else
+		self:FinishMakerDraftChange()
+	end
+end
+
+function UI:OpenMakerDraft(key)
+	local changed = key ~= MV:ActiveMakerDraft()
+	local ok, why = MV:SwitchMakerDraft(key)
+	if not ok then self.makerDraftDialog.message:SetText(why); return end
+	if changed then self:FinishMakerDraftChange() else self.makerDraftDialog:Hide() end
+end
+
+function UI:ConfirmMakerDraftRemoval()
+	local dialog = self.makerDraftDialog
+	local key, label = MV:ActiveMakerDraft()
+	if not dialog or not dialog:IsShown() or key == "" then return end
+	if dialog.removing ~= key then
+		dialog.removing, dialog.naming = key, nil
+		dialog.input:ClearFocus()
+		dialog.input:Hide()
+		dialog.submit:Hide()
+		dialog.remove:SetLabel("Confirm remove")
+		dialog.message:SetText(("Remove %s? Its WoW macro stays in My macros."):format(label))
+		return
+	end
+	local ok, why = MV:RemoveMakerDraft(key)
+	if not ok then dialog.message:SetText(why); return end
+	self:FinishMakerDraftChange()
+	self:SetStatus(("Removed %s. Opened the shared workbench."):format(label), false, "success")
+end
+
+function UI:FinishMakerDraftChange()
+	self.makerDraftDialog:Hide()
+	self.makerInsertPosition, self.makerCondStep, self.makerReviewStep = nil, nil, nil
+	self.makerClearedSteps, self.makerBlockInsertion = nil, nil
+	self.makerCondPopup:Hide()
+	self.makerStepScroll:SetVerticalScroll(0)
+	self:RefreshMaker()
+	local _, label = MV:ActiveMakerDraft()
+	self:SetStatus(("Opened %s."):format(label), false, "success")
 end
 
 function UI:BuildMakerPanel(panel)
@@ -4227,6 +4430,23 @@ function UI:BuildMakerPanel(panel)
 	seqLabel:SetPoint("RIGHT", -12, 0)
 	seqLabel:SetText("0 / 12 steps")
 	self.makerSeqLabel = seqLabel
+	local drafts = ui:MakeButton(title:GetParent(), "Drafts", 92, function()
+		ui:MakerRun("open drafts", ui.OpenMakerDrafts)
+	end)
+	drafts:SetPoint("RIGHT", seqLabel, "LEFT", -14, 0)
+	drafts:SetActionIcon(glyph("layers"))
+	title:SetPoint("RIGHT", drafts, "LEFT", -12, 0)
+	title:SetWordWrap(false)
+	drafts:SetScript("OnEnter", function(button)
+		local _, label = MV:ActiveMakerDraft()
+		GameTooltip:SetOwner(button, "ANCHOR_LEFT")
+		GameTooltip:SetText("Open draft", 1, 1, 1)
+		GameTooltip:AddLine(label, 0.82, 0.82, 0.88, true)
+		GameTooltip:AddLine("Click to manage drafts on this character.", 0.82, 0.82, 0.88, true)
+		GameTooltip:Show()
+	end)
+	drafts:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	self.makerDraftButton = drafts
 
 	local counter = Text(pane, 12, MUTED, "RIGHT")
 	counter:SetPoint("RIGHT", -12, 0)
@@ -4398,8 +4618,8 @@ function UI:BuildMakerPanel(panel)
 	self.makerShareButton = share
 	local viewOutput = ui:MakeButton(footer, "View saved macro", 162, function()
 		local maker = MV:GetMaker()
-		local macro = MV:GetMacro(maker.macroIndex)
-		if MV:MatchesMakerOutput(maker, macro) then
+		local macro = MV:FindMakerOutput(maker)
+		if macro then
 			ui:ShowSavedMacro(macro)
 		else
 			ui:RefreshMaker()
@@ -4823,6 +5043,9 @@ function UI:RefreshMaker()
 	end
 	if self.makerTitle then
 		self.makerTitle:SetText(maker.name and maker.name ~= "" and maker.name or "Macro tree")
+	end
+	if self.makerDraftButton then
+		self.makerDraftButton:SetActive(MV:ActiveMakerDraft() ~= "")
 	end
 
 	self:RefreshMakerIcons()
@@ -5543,8 +5766,8 @@ end
 
 function UI:RefreshMakerAction(maker, body, problems)
 	if not self.makerPrimary then return end
-	local current = MV:GetMacro(maker.macroIndex)
-	local saved = MV:MatchesMakerOutput(maker, current)
+	local current = MV:FindMakerOutput(maker)
+	local saved = current ~= nil
 	showIf(self.makerViewOutput, saved)
 	self.makerReadiness:ClearAllPoints()
 	self.makerReadiness:SetPoint("LEFT", self.makerBlockUndo, "RIGHT", 14, 0)
@@ -5567,7 +5790,7 @@ function UI:RefreshMakerAction(maker, body, problems)
 	elseif #maker.steps == 0 then
 		self.makerAction, label = "insert", "Add first step"
 		hint, color = "Add a spell, saved macro, or block to start the tree.", MUTED
-	elseif not self:MakerPickupProblem(maker, body, problems) then
+	elseif saved and not self:MakerPickupProblem(maker, body, problems, current) then
 		self.makerAction, label = "pickup", "Pick up"
 		hint, color = "Built and ready. Open Pick up to drag this macro to your bar.", MINT
 	else
@@ -5627,8 +5850,8 @@ function UI:BuildMaker()
 		macro and macro.name or "macro", index, #((macro and macro.body) or "")), false, "success")
 end
 
-function UI:MakerPickupProblem(maker, body, problems)
-	if not MV:MatchesMakerOutput(maker, MV:GetMacro(maker.macroIndex)) then
+function UI:MakerPickupProblem(maker, body, problems, built)
+	if not (built or MV:FindMakerOutput(maker)) then
 		return "Build the sequence before picking it up."
 	end
 	local icon = maker.icon or (maker.steps[1] and maker.steps[1].icon) or 134400
@@ -5856,7 +6079,8 @@ end
 function UI:OpenMakerPickupGrid()
 	local maker = MV:GetMaker()
 	local body, problems = MV:ComposeMaker(maker)
-	local problem = self:MakerPickupProblem(maker, body, problems)
+	local built = MV:FindMakerOutput(maker)
+	local problem = self:MakerPickupProblem(maker, body, problems, built)
 	if problem then
 		self:RefreshMaker()
 		self:SetStatus(problem, true, "blocked")
@@ -5869,9 +6093,10 @@ function UI:OpenMakerPickupGrid()
 	end
 	if self.makerShare then self.makerShare:Hide() end
 	if self.makerBlockDialog then self.makerBlockDialog:Hide() end
+	if self.makerDraftDialog then self.makerDraftDialog:Hide() end
 	frame.page, frame.selected = 1, nil
 	frame.search:SetText("")
-	self:RefreshMakerPickupGrid(MV:GetMacro(maker.macroIndex))
+	self:RefreshMakerPickupGrid(built)
 	GameTooltip:Hide()
 	frame:ClearAllPoints()
 	if gamepadBarVisible() then

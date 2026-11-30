@@ -12,9 +12,9 @@ ADDON_NAME = ADDON_NAME or "MacroVaultPro"
 MV = MV or _G.MacroVaultPro or {}
 _G.MacroVaultPro = MV
 
-MV.VERSION = "1.0.3.105"
+MV.VERSION = "1.0.3.107"
 -- Printed by /mvpro selftest so a report says which copy of the files is loaded.
-MV.BUILD = "2026-11-30af"
+MV.BUILD = "2026-11-30ah"
 
 -- Drag bookkeeping for /mvpro diag. A counter is bumped by the path that
 -- actually started or finished the drag, so a retest report can say which of
@@ -958,6 +958,34 @@ local function copyMakerStep(mv, step)
 	}
 end
 
+local function makerDrafts()
+	MacroVaultProCharacterDB = MacroVaultProCharacterDB or {}
+	MacroVaultProCharacterDB.makerDrafts = MacroVaultProCharacterDB.makerDrafts or {}
+	return MacroVaultProCharacterDB.makerDrafts
+end
+
+MV.MAKER_DRAFT_NAME_LIMIT = 48
+MV.MAKER_DRAFT_LIMIT = 24
+
+function MV:ActiveMakerDraft()
+	local db = MacroVaultProCharacterDB
+	local key = db and db.activeMakerDraft
+	local draft = key and db.makerDrafts and db.makerDrafts[key]
+	if draft then return key, draft.label end
+	return "", "Shared workbench"
+end
+
+function MV:ListMakerDrafts()
+	local items = {}
+	for key, draft in pairs(makerDrafts()) do
+		items[#items + 1] = { key = key, name = draft.label, count = #(draft.steps or {}) }
+	end
+	table.sort(items, function(a, b) return a.key < b.key end)
+	local workbench = MacroVaultProDB and MacroVaultProDB.maker
+	table.insert(items, 1, { key = "", name = "Shared workbench", count = #(workbench and workbench.steps or {}) })
+	return items
+end
+
 function MV:GetMaker()
 	if self.maker then return self.maker end
 
@@ -966,7 +994,13 @@ function MV:GetMaker()
 		resets = { target = true },
 		resetSeconds = self.SEQUENCE_RESET_SECONDS, steps = {},
 	}
-	local saved = (type(MacroVaultProDB) == "table") and MacroVaultProDB.maker or nil
+	local key = self:ActiveMakerDraft()
+	local saved
+	if key ~= "" then
+		saved = makerDrafts()[key]
+	elseif type(MacroVaultProDB) == "table" then
+		saved = MacroVaultProDB.maker
+	end
 
 	if type(saved) == "table" then
 		if type(saved.name) == "string" and trim(saved.name) ~= "" then
@@ -1007,31 +1041,88 @@ function MV:GetMaker()
 	return maker
 end
 
-function MV:SaveMaker()
-	MacroVaultProDB = MacroVaultProDB or {}
-	local maker = self:GetMaker()
-
+local function snapshotMaker(mv, maker)
 	local steps = {}
 	for index, step in ipairs(maker.steps) do
-		steps[index] = copyMakerStep(self, step)
+		steps[index] = copyMakerStep(mv, step)
 	end
 
-	MacroVaultProDB.maker = {
+	return {
 		name       = maker.name,
 		scope      = maker.scope,
 		mode       = maker.mode,
-		resets     = maker.resets,
+		resets     = mv:ReadMakerResets(maker),
 		resetSeconds = maker.resetSeconds,
 		icon       = maker.icon,
-		macroIndex = maker.macroIndex,
-		builtName  = maker.builtName,
-		builtBody  = maker.builtBody,
-		builtIcon  = maker.builtIcon,
-		builtScope = maker.builtScope,
-		builtRecipe = maker.builtRecipe,
-		builtDraftIcon = maker.builtDraftIcon,
 		steps      = steps,
 	}
+end
+
+function MV:SaveMaker()
+	local maker = self:GetMaker()
+	local saved = snapshotMaker(self, maker)
+	saved.macroIndex, saved.builtName, saved.builtBody = maker.macroIndex, maker.builtName, maker.builtBody
+	saved.builtIcon, saved.builtScope = maker.builtIcon, maker.builtScope
+	saved.builtRecipe, saved.builtDraftIcon = maker.builtRecipe, maker.builtDraftIcon
+	local key, label = self:ActiveMakerDraft()
+	if key == "" then
+		MacroVaultProDB = MacroVaultProDB or {}
+		MacroVaultProDB.maker = saved
+	else
+		saved.label = label
+		makerDrafts()[key] = saved
+	end
+end
+
+function MV:SwitchMakerDraft(key)
+	if key ~= "" and not makerDrafts()[key] then return false, "That draft is no longer available." end
+	if key ~= self:ActiveMakerDraft() then
+		self:SaveMaker()
+		makerDrafts()
+		MacroVaultProCharacterDB.activeMakerDraft = key ~= "" and key or nil
+		self.maker = nil
+	end
+	return true
+end
+
+function MV:NameMakerDraft(label, action)
+	label = trim(label)
+	if label == "" or #label > self.MAKER_DRAFT_NAME_LIMIT or label:find("%c") then
+		return false, ("Enter a draft name of up to %d bytes."):format(self.MAKER_DRAFT_NAME_LIMIT)
+	end
+	local old = self:ActiveMakerDraft()
+	local key = label:lower()
+	local drafts = makerDrafts()
+	local rename = action == "rename"
+	if rename and old == "" then return false, "The shared workbench keeps its name." end
+	if key == "shared workbench" or (drafts[key] and (not rename or key ~= old)) then
+		return false, "A draft already uses that name."
+	end
+	if rename then
+		self:SaveMaker()
+		local draft = drafts[old]
+		drafts[old], draft.label = nil, label
+		drafts[key] = draft
+		MacroVaultProCharacterDB.activeMakerDraft = key
+		return true
+	end
+
+	if #self:ListMakerDrafts() - 1 >= self.MAKER_DRAFT_LIMIT then
+		return false, ("This character has %d saved drafts. Remove one before making another."):format(self.MAKER_DRAFT_LIMIT)
+	end
+	local draft = action == "duplicate" and snapshotMaker(self, self:GetMaker()) or {}
+	draft.label = label
+	drafts[key] = draft
+	return self:SwitchMakerDraft(key)
+end
+
+function MV:RemoveMakerDraft(expectedKey)
+	local key = self:ActiveMakerDraft()
+	if key == "" or key ~= expectedKey then return false, "Choose a saved draft to remove." end
+	makerDrafts()[key] = nil
+	MacroVaultProCharacterDB.activeMakerDraft = nil
+	self.maker = nil
+	return true
 end
 
 -- Switching mode only changes how the body is written; the steps stay put.
@@ -1188,7 +1279,7 @@ function MV:MakerStepLines(step)
 		-- so it can be added to its own sequence. Composing that would copy the
 		-- previous body into the next one and double it on every build.
 		local maker = self:GetMaker()
-		if macro.index == maker.macroIndex and self:MatchesMakerOutput(maker, macro) then
+		if self:MatchesMakerOutput(maker, macro) then
 			return nil, ("'%s' is the macro this sequence builds - it cannot include itself"):format(macro.name)
 		end
 
@@ -1930,6 +2021,21 @@ function MV:MatchesMakerOutput(maker, macro)
 		and macro.icon == maker.builtIcon and macro.scope == maker.builtScope
 end
 
+function MV:FindMakerOutput(maker)
+	if not maker.builtBody then return nil end
+	local current = self:GetMacro(maker.macroIndex)
+	if self:MatchesMakerOutput(maker, current) then return current end
+
+	local match
+	for _, macro in ipairs(self:GetMacros()) do
+		if self:MatchesMakerOutput(maker, macro) then
+			if match then return nil end
+			match = macro
+		end
+	end
+	return match
+end
+
 function MV:BuildMakerMacro()
 	local blocked = self:EditBlocked()
 	if blocked then return nil, blocked end
@@ -1950,15 +2056,18 @@ function MV:BuildMakerMacro()
 	local name = trim(maker.name)
 	if name == "" then name = self.MAKER_DEFAULT_NAME end
 	if #name > self.MAX_NAME then name = name:sub(1, self.MAX_NAME) end
-	maker.name = name
-
 	local icon = maker.icon or (maker.steps[1] and maker.steps[1].icon) or 134400
 
 	-- Keep bar buttons pointing at the existing output when the slot still
 	-- contains the last build and the scope has not changed.
-	local existing = maker.macroIndex and self:GetMacro(maker.macroIndex)
-	if not self:MatchesMakerOutput(maker, existing) or existing.scope ~= maker.scope then
-		existing = nil
+	local existing = self:FindMakerOutput(maker)
+	if existing and existing.scope ~= maker.scope then existing = nil end
+	if not existing or existing.name:lower() ~= name:lower() then
+		for _, macro in ipairs(self:GetMacros()) do
+			if macro.scope == maker.scope and macro.name:lower() == name:lower() then
+				return nil, ("'%s' already exists in this scope. Choose a different macro name."):format(name)
+			end
+		end
 	end
 
 	local index, err
@@ -1969,6 +2078,7 @@ function MV:BuildMakerMacro()
 	end
 	if not index then return nil, err end
 
+	maker.name = name
 	maker.macroIndex = index
 	local built = self:GetMacro(index)
 	maker.builtName = built and built.name or name
@@ -2483,13 +2593,12 @@ function MV:Diag()
 	-- raw arguments are printed instead of a guess about them.
 	local maker = self:GetMaker()
 	local body, problems = self:ComposeMaker(maker)
-	local built = maker.macroIndex and self:GetMacro(maker.macroIndex)
-	local savedSteps = 0
-	if type(MacroVaultProDB) == "table" and type(MacroVaultProDB.maker) == "table"
-		and type(MacroVaultProDB.maker.steps) == "table" then
-		savedSteps = #MacroVaultProDB.maker.steps
-	end
+	local built = self:FindMakerOutput(maker)
+	local draftKey, draftLabel = self:ActiveMakerDraft()
+	local saved = draftKey == "" and MacroVaultProDB and MacroVaultProDB.maker or makerDrafts()[draftKey]
+	local savedSteps = #(saved and saved.steps or {})
 
+	self:PrintRaw("maker draft " .. draftLabel)
 	self:PrintRaw(("maker %d/%d steps (%d saved)  name %s  icon %s  scope %s  macro %s  %d chars  %d problems"):format(
 		#maker.steps, self.MAKER_MAX_STEPS, savedSteps,
 		tostring(maker.name or "?"),
